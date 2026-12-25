@@ -98,9 +98,9 @@ html, body {
   z-index: 14;
   pointer-events: none;
   background:
-    linear-gradient(to bottom, rgba(16, 12, 8, 0.86) 0%, rgba(16, 12, 8, 0.35) 74px, transparent 155px),
-    linear-gradient(to top, rgba(16, 12, 8, 0.88) 0%, rgba(16, 12, 8, 0.32) 58px, transparent 130px),
-    linear-gradient(to right, rgba(16, 12, 8, 0.78) 0%, rgba(16, 12, 8, 0.34) 170px, transparent 310px);
+    linear-gradient(to bottom, rgba(16, 12, 8, 0.88) 0%, rgba(16, 12, 8, 0.38) 76px, transparent 160px),
+    linear-gradient(to top, rgba(16, 12, 8, 0.88) 0%, rgba(16, 12, 8, 0.34) 58px, transparent 132px),
+    linear-gradient(to right, rgba(16, 12, 8, 0.86) 0%, rgba(16, 12, 8, 0.56) 170px, rgba(16, 12, 8, 0.16) 265px, transparent 345px);
 }
 
 /* === TOP CENTERED RPG NAVIGATION (Reference 2: Area Map Masthead + Minimal Tabs) === */
@@ -486,9 +486,9 @@ html, body {
 .parchment-story-card {
   position: absolute;
   right: 24px;
-  bottom: 62px;
+  bottom: 58px;
   z-index: 32;
-  width: 410px;
+  width: 424px;
   max-width: calc(100vw - 32px);
   padding: 20px 22px 16px;
   color: var(--parchment-ink);
@@ -532,7 +532,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-right: 44px;
+  gap: 10px;
+  padding-right: 46px;
   margin-bottom: 6px;
 }
 
@@ -540,13 +541,21 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
   font-size: 12.5px;
   color: var(--parchment-muted);
 }
 
+.story-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .story-star { color: var(--terracotta); flex-shrink: 0; }
-.story-chapter { font-family: "Cinzel", Georgia, serif; font-weight: 700; color: var(--terracotta); }
-.story-count { font-size: 12px; color: var(--parchment-muted); font-weight: 600; }
+.story-chapter { font-family: "Cinzel", Georgia, serif; font-weight: 700; color: var(--terracotta); flex-shrink: 0; }
+.story-count { font-size: 12px; color: var(--parchment-muted); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
 
 .story-title {
   font-family: "EB Garamond", Georgia, serif;
@@ -664,8 +673,9 @@ html, body {
 
 .story-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .parch-btn {
@@ -676,6 +686,7 @@ html, body {
   font-family: "EB Garamond", Georgia, serif;
   font-size: 13.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.14s;
 }
@@ -1089,7 +1100,7 @@ input[type="range"] { width: 100%; accent-color: #c9a156; cursor: pointer; }
 }
 
 .chronicle-search {
-  width: 260px;
+  width: 300px;
   max-width: 100%;
   padding: 6px 11px;
   background: rgba(10, 8, 6, 0.65);
