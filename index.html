@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="brass">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cincin Vespera — Atlas Relief 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- FULL-BLEED 100VW × 100VH 3D WORLD VIEWPORT -->
+  <main id="map-viewport" class="map-viewport">
+    <div id="webgl-mount" class="webgl-mount"></div>
+    <div id="css2d-mount" class="css2d-mount" data-lod="1"></div>
+
+    <!-- LOADING VEIL -->
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="loader-medallion">
+        <svg class="loader-astrolabe" viewBox="0 0 64 64" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.4">
+          <circle cx="32" cy="32" r="28" stroke-dasharray="4 3" opacity="0.6" />
+          <circle cx="32" cy="32" r="21" />
+          <polygon points="32,6 36,28 32,32 28,28" fill="currentColor" opacity="0.85" />
+          <polygon points="32,58 36,36 32,32 28,36" opacity="0.5" />
+          <polygon points="6,32 28,28 32,32 28,36" opacity="0.5" />
+          <polygon points="58,32 36,28 32,32 36,36" opacity="0.5" />
+          <circle cx="32" cy="32" r="4" fill="currentColor" />
+        </svg>
+        <div class="loader-title">CINCIN VESPERA</div>
+        <div class="loader-rule"><span></span><i>◆</i><span></span></div>
+        <div class="loader-sub">Menyiapkan Relief 3D, Tekstur 4K, &amp; Perairan Selat Jormun</div>
+      </div>
+    </div>
+
+    <!-- TOP-LEFT FLOATING CARTOUCHE PLATE -->
+    <header class="cartouche-header">
+      <button id="btn-toggle-sidebar" class="cartouche-toggle" title="Buka / Tutup Buku Indeks Atlas" aria-label="Buka Indeks Atlas">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M4 6h16M4 12h11M4 18h16" stroke-linecap="square"/>
+        </svg>
+      </button>
+      <div class="cartouche-crest" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.3">
+          <circle cx="18" cy="18" r="15" stroke-dasharray="3 2.5" opacity="0.6"/>
+          <circle cx="18" cy="18" r="10.5"/>
+          <path d="M18 3v30M3 18h30" opacity="0.45"/>
+          <polygon points="18,6 20.8,15.2 30,18 20.8,20.8 18,30 15.2,20.8 6,18 15.2,15.2" fill="currentColor" fill-opacity="0.22"/>
+          <circle cx="18" cy="18" r="2.2" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="cartouche-title-wrap">
+        <h1 id="world-title">CINCIN VESPERA</h1>
+        <span id="world-subtitle">ORBIS COGNITUS · ATLAS RELIEF III-D</span>
+      </div>
+    </header>
+
+    <!-- TOP-RIGHT FLOATING INSTRUMENT RAIL -->
+    <nav class="action-rail" aria-label="Kontrol Atlas">
+      <button id="btn-start-tour" class="rail-btn rail-primary" title="Jalankan Tur Kamera Sinematik 3D">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+        <span>Tur Dunia</span>
+      </button>
+
+      <button id="btn-outer-world" class="rail-btn rail-accent" title="Pelajari Benua Luar (2–3× lebih luas)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="9" stroke-dasharray="3 2.5"/>
+          <circle cx="12" cy="12" r="4"/>
+        </svg>
+        <span>Benua Luar</span>
+      </button>
+
+      <span class="rail-sep"></span>
+
+      <button id="btn-edit-mode" class="rail-btn" title="Mode Edit: tambah atau pindahkan pin di permukaan 3D">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+        </svg>
+        <span>Edit</span>
+      </button>
+
+      <button id="btn-snapshot" class="rail-btn rail-icon-only" title="Simpan Foto 3D (PNG)">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M4 8h3l2-3h6l2 3h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z"/>
+          <circle cx="12" cy="13.5" r="3.5"/>
+        </svg>
+      </button>
+
+      <button id="btn-theme" class="rail-btn rail-icon-only" title="Ganti Tema: Obsidian Brass ↔ Vellum Parchment" aria-label="Ganti Tema">
+        <svg id="theme-icon-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>
+        </svg>
+      </button>
+    </nav>
+
+    <!-- LEFT FLOATING TABBED LEDGER DRAWER (Indeks · Layer · Atmosfer) -->
+    <aside id="left-sidebar" class="folio-panel left-ledger">
+      <div class="ledger-tabs" role="tablist">
+        <button class="ledger-tab active" data-tab="index" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
+          Indeks
+        </button>
+        <button class="ledger-tab" data-tab="layers" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="12,3 22,8.5 12,14 2,8.5"/><polyline points="2,13.5 12,19 22,13.5"/></svg>
+          Layer
+        </button>
+        <button class="ledger-tab" data-tab="atmosphere" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+          Atmosfer
+        </button>
+      </div>
+
+      <!-- TAB 1: INDEKS LOKASI -->
+      <div class="ledger-pane active" data-pane="index">
+        <div class="search-wrap">
+          <svg class="search-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            class="search-input"
+            placeholder="Telusuri Men-Aten, klan Orc, naga..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div id="category-filters" class="filter-strip">
+          <button class="chip active" data-cat="all">Semua</button>
+          <button class="chip" data-cat="empire"><i class="gem" style="background:#d8a436"></i>Kekaisaran</button>
+          <button class="chip" data-cat="kingdom"><i class="gem" style="background:#3d82cc"></i>Kerajaan</button>
+          <button class="chip" data-cat="elf"><i class="gem" style="background:#359e67"></i>Elf</button>
+          <button class="chip" data-cat="extreme"><i class="gem" style="background:#c93838"></i>Extreme</button>
+          <button class="chip" data-cat="mystery"><i class="gem" style="background:#2b94a3"></i>Misteri</button>
+        </div>
+
+        <div class="pane-subhead">
+          <span>Daftar Wilayah &amp; Kota</span>
+          <span id="location-count" class="mono-count">34</span>
+        </div>
+
+        <div id="location-list" class="location-list"></div>
+      </div>
+
+      <!-- TAB 2: LAYER KARTOGRAFI -->
+      <div class="ledger-pane" data-pane="layers">
+        <div class="pane-group-label">Objek 3D &amp; Geografi</div>
+        <div class="layer-toggles">
+          <label class="toggle-row"><input type="checkbox" data-layer="cities3d" checked /><span>Kota &amp; Landmark Miniatur 3D</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="mountains3d" checked /><span>Gugusan Pegunungan Tajam 3D</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="creatures3d" checked /><span>Sea Serpent &amp; 3 Naga Emas 3D</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="forests3d" checked /><span>Hutan 3D (Rimba Elf &amp; Pinus)</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="rivers" checked /><span>Sungai Alami Permanen</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="waterShader" checked /><span>Shader Laut &amp; Busa Pantai</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="clouds" checked /><span>Awan Tipis &amp; Kabut Benua Luar</span></label>
+        </div>
+
+        <div class="pane-divider"><span></span><i>◆</i><span></span></div>
+        <div class="pane-group-label">Anotasi &amp; Rute Kartografi</div>
+        <div class="layer-toggles">
+          <label class="toggle-row"><input type="checkbox" data-layer="semanticLod" checked /><span>Semantic Zoom + Horizon Culling</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="pins" checked /><span>Segel Lokasi Interaktif</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="subLabels" checked /><span>Detail Dekat (8 Klan Orc &amp; Distrik)</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="regionLabels" checked /><span>Label Benua &amp; Lautan</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="landRoutes" checked /><span><i class="line-swatch land"></i>Jalur Darat (Putih)</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="seaRoutes" checked /><span><i class="line-swatch sea"></i>Jalur Laut (Kuning)</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="territories" checked /><span>Batas Teritori Kekuasaan</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="dangerZones" checked /><span>Zona Bahaya Extreme</span></label>
+          <label class="toggle-row"><input type="checkbox" data-layer="compass" checked /><span>Kompas Kuningan &amp; Navigasi</span></label>
+        </div>
+      </div>
+
+      <!-- TAB 3: ATMOSFER, DATA & ASET KUSTOM -->
+      <div class="ledger-pane" data-pane="atmosphere">
+        <div class="pane-group-label">Pencahayaan &amp; Elevasi</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Waktu Matahari</span>
+              <strong id="label-sun-time" class="mono-val">13:30 · Siang</strong>
+            </div>
+            <input type="range" id="slider-sun" min="6.5" max="18.0" step="0.1" value="13.5" />
+            <div class="slider-ticks"><span>Fajar</span><span>Siang</span><span>Senja</span></div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>Skala Puncak Gunung</span>
+              <strong id="label-relief" class="mono-val">1.0×</strong>
+            </div>
+            <input type="range" id="slider-relief" min="0.2" max="2.0" step="0.1" value="1.0" />
+            <div class="slider-ticks"><span>Landai</span><span>Standar</span><span>Dramatis</span></div>
+          </div>
+        </div>
+
+        <div class="pane-divider"><span></span><i>◆</i><span></span></div>
+        <div class="pane-group-label">Tukar Aset Peta Kustom</div>
+        <div class="tool-grid">
+          <label class="atelier-btn file-btn" title="Unggah tekstur 4K/8K pengganti">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="1"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg>
+            Tekstur 4K
+            <input type="file" id="input-swap-texture" accept="image/*" hidden />
+          </label>
+          <label class="atelier-btn file-btn" title="Unggah heightmap grayscale kustom">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 19 6-11 4 6 3-4 5 9Z"/></svg>
+            Heightmap
+            <input type="file" id="input-swap-height" accept="image/*" hidden />
+          </label>
+        </div>
+
+        <div class="pane-divider"><span></span><i>◆</i><span></span></div>
+        <div class="pane-group-label">Arsip Lore (JSON)</div>
+        <div class="tool-grid">
+          <button id="btn-export-json" class="atelier-btn" title="Unduh seluruh data lore ke file JSON">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+            Ekspor JSON
+          </button>
+          <label class="atelier-btn file-btn" title="Muat file JSON lore yang tersimpan">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 19h16"/></svg>
+            Impor JSON
+            <input type="file" id="input-import-json" accept="application/json" hidden />
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- EDIT MODE BANNER -->
+    <div id="edit-banner" class="edit-banner hidden">
+      <span id="edit-banner-text"><strong>Mode Edit 3D:</strong> Klik langsung pada permukaan peta 3D untuk menanam pin baru.</span>
+      <div class="edit-banner-actions">
+        <button id="btn-reset-data" class="atelier-btn btn-danger-ghost">Reset Bawaan</button>
+        <button id="btn-exit-edit" class="atelier-btn btn-gold">Selesai</button>
+      </div>
+    </div>
+
+    <!-- CINEMATIC TOUR OVERLAY FOLIO -->
+    <div id="tour-card" class="folio-panel tour-card hidden">
+      <div class="tour-head">
+        <div>
+          <span id="tour-subtitle" class="tour-sub">Bab 1 · Panorama Makro</span>
+          <h3 id="tour-title">Cincin Vespera</h3>
+        </div>
+        <span id="tour-progress" class="tour-step-pill">1 / 9</span>
+      </div>
+      <div class="folio-rule-sm"><span></span><i>◆</i><span></span></div>
+      <p id="tour-narration" class="tour-narration"></p>
+      <div class="tour-controls">
+        <button id="btn-tour-prev" class="atelier-btn">Sebelumnya</button>
+        <button id="btn-tour-playpause" class="atelier-btn btn-gold">Jeda</button>
+        <button id="btn-tour-next" class="atelier-btn">Berikutnya</button>
+        <button id="btn-tour-stop" class="atelier-btn btn-danger-ghost">Keluar</button>
+      </div>
+    </div>
+
+    <!-- BOTTOM ASTROLABE INSTRUMENT DOCK -->
+    <div class="astrolabe-dock">
+      <div class="dock-cluster">
+        <button id="btn-zoom-in" class="dock-btn" title="Perbesar" aria-label="Perbesar">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="btn-zoom-out" class="dock-btn" title="Perkecil" aria-label="Perkecil">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>
+        </button>
+        <span class="dock-sep"></span>
+        <button id="btn-tilt-2d" class="dock-btn dock-mono" title="Sudut Tegak (0°)">0°</button>
+        <button id="btn-tilt-45" class="dock-btn dock-mono" title="Sudut Atlas 3D (42°)">42°</button>
+        <button id="btn-tilt-62" class="dock-btn dock-mono" title="Sudut Diorama Rendah (62°)">62°</button>
+        <span class="dock-sep"></span>
+        <button id="btn-reset-north" class="dock-btn dock-serif" title="Reset Arah Utara & Panorama Dunia">N</button>
+      </div>
+
+      <div class="dock-telemetry">
+        <span id="hud-lod" class="tele-lod">LOD I · DUNIA</span>
+        <span class="tele-dot">·</span>
+        <span id="hud-tilt">42°</span>
+        <span class="tele-dot">·</span>
+        <span id="hud-coords">1000E 750S</span>
+      </div>
+    </div>
+
+    <!-- SUBTLE NAVIGATION LEGEND (BOTTOM-RIGHT) -->
+    <div id="control-hints" class="control-hints">
+      <span><b>Kiri</b> Geser</span>
+      <i>·</i>
+      <span><b>Kanan / Shift</b> Tilt &amp; Putar</span>
+      <i>·</i>
+      <span><b>Scroll</b> Zoom</span>
+    </div>
+
+    <!-- RIGHT FLOATING LORE DOSSIER FOLIO -->
+    <aside id="inspector-panel" class="folio-panel right-dossier closed">
+      <div class="dossier-top">
+        <div class="dossier-badges">
+          <span id="insp-code" class="code-seal">W1</span>
+          <span id="insp-category" class="meta-tag">Kekaisaran</span>
+          <span id="insp-danger" class="danger-tag">Rendah</span>
+        </div>
+        <button id="btn-close-inspector" class="close-btn" title="Tutup Dossier (Esc)" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div id="inspector-body" class="dossier-body"></div>
+
+      <div class="dossier-footer">
+        <button id="btn-focus-pin" class="atelier-btn">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          Fokus LOD IV
+        </button>
+        <div class="dossier-footer-right">
+          <button id="btn-relocate-pin" class="atelier-btn" title="Pindahkan pin di permukaan 3D">Pindah</button>
+          <button id="btn-edit-pin" class="atelier-btn btn-gold">Sunting</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- MODAL: EDIT / ADD LOCATION -->
+  <div id="modal-edit" class="modal-backdrop hidden">
+    <div class="folio-panel modal-card">
+      <div class="modal-header">
+        <h2 id="modal-edit-title">Sunting Lokasi</h2>
+        <button id="btn-close-edit-modal" class="close-btn" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <form id="form-edit-location" class="modal-form">
+        <input type="hidden" id="edit-id" />
+        <div class="form-grid">
+          <label>Kode Segel
+            <input type="text" id="edit-code" maxlength="8" required />
+          </label>
+          <label>Nama Kota / Lokasi
+            <input type="text" id="edit-name" required />
+          </label>
+        </div>
+        <div class="form-grid">
+          <label>Kerajaan / Kekaisaran / Faksi
+            <input type="text" id="edit-polity" required />
+          </label>
+          <label>Benua / Wilayah
+            <input type="text" id="edit-continent" required />
+          </label>
+        </div>
+        <div class="form-grid-3">
+          <label>Kategori
+            <select id="edit-category">
+              <option value="empire">Kekaisaran</option>
+              <option value="kingdom">Kerajaan</option>
+              <option value="elf">Wilayah Elf</option>
+              <option value="extreme">Bahaya Extreme</option>
+              <option value="mystery">Legenda &amp; Misteri</option>
+            </select>
+          </label>
+          <label>Tingkat Bahaya
+            <select id="edit-danger">
+              <option value="Rendah">Rendah</option>
+              <option value="Sedang">Sedang</option>
+              <option value="Tinggi">Tinggi</option>
+              <option value="EXTREME">EXTREME</option>
+            </select>
+          </label>
+          <label>Tingkat Steampunk (0–5)
+            <input type="number" id="edit-tech" min="0" max="5" value="2" />
+          </label>
+        </div>
+        <div class="form-grid">
+          <label>Koordinat X (0–2000)
+            <input type="number" id="edit-x" min="0" max="2000" required />
+          </label>
+          <label>Koordinat Y (0–1500)
+            <input type="number" id="edit-y" min="0" max="1500" required />
+          </label>
+        </div>
+        <label>Ringkasan Singkat
+          <input type="text" id="edit-summary" required />
+        </label>
+        <label>Sejarah &amp; Lore Lengkap
+          <textarea id="edit-lore" rows="4" required></textarea>
+        </label>
+        <label>Artefak (pisahkan per baris)
+          <textarea id="edit-artifacts" rows="2"></textarea>
+        </label>
+        <label>Poin Kunci Wilayah (pisahkan per baris)
+          <textarea id="edit-highlights" rows="3"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="btn-delete-pin" class="atelier-btn btn-danger-ghost">Hapus Pin</button>
+          <div class="modal-actions-right">
+            <button type="button" id="btn-cancel-edit" class="atelier-btn">Batal</button>
+            <button type="submit" class="atelier-btn btn-gold">Simpan Catatan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: OUTER EXPANSE -->
+  <div id="modal-outer" class="modal-backdrop hidden">
+    <div class="folio-panel modal-card">
+      <div class="modal-header">
+        <h2>Di Balik Cakrawala — Benua Luar</h2>
+        <button id="btn-close-outer-modal" class="close-btn" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="outer-body">
+        <div class="scale-diagram">
+          <div class="outer-ring">
+            <span class="outer-tag">BENUA LUAR · THE OUTER EXPANSE · 2–3× LEBIH LUAS</span>
+            <div class="inner-ring">
+              <strong>CINCIN VESPERA</strong>
+              <small>Wilayah Terpetakan Saat Ini</small>
+            </div>
+          </div>
+        </div>
+        <p class="outer-desc">
+          Seluruh dunia yang terpetakan saat ini—Benua Valenmar, Benua Kaldorath, Kepulauan Orc, Suaka 3 Naga Kuno, dan Reruntuhan Valyr-Mu—hanyalah bagian dalam peradaban. Di balik kabut batas laut terbentang <strong>Benua Luar</strong> dengan luas <strong>2 hingga 3 kali lipat</strong> dari dunia yang dikenal.
+        </p>
+        <label class="outer-notes-label">
+          Catatan Kartografer untuk Benua Luar (tersimpan otomatis di browser):
+          <textarea id="outer-world-notes" rows="4" placeholder="Catat ide benua luar, monster purba, ras tersembunyi, atau misteri ekspedisi..."></textarea>
+        </label>
+        <div class="modal-actions">
+          <span id="outer-save-status" class="save-hint"></span>
+          <button type="button" id="btn-ok-outer" class="atelier-btn btn-gold">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="data/world-data.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

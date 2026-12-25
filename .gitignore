@@ -1,0 +1,5 @@
+# Keep raw intermediate textures out of static deploy (production uses base-map-4k-clean.jpg)
+assets/base-map.jpg
+assets/base-map-4k.jpg
+.DS_Store
+Thumbs.db
