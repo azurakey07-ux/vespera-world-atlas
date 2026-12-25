@@ -183,7 +183,7 @@ window.VESPERA_DEFAULT_DATA = {
     // Skaldheim Frozen Relics
     { id: "sl-ice", text: "Punggungan Artefak Es Purba", sub: "Sumber Iklim Musim Dingin Abadi", x: 1685, y: 312, kind: "artifact", parentId: "E1" },
     // Sea Serpent Offering Waters
-    { id: "sl-srp", text: "Perairan Tumbal Tahunan", sub: "Persembahan Batu Sihir & Makhluk Hidup", x: 1295, y: 412, kind: "mystery", parentId: "SRP" },
+    { id: "sl-srp", text: "Perairan Tumbal Tahunan", sub: "Persembahan Batu Sihir & Makhluk Hidup", x: 1318, y: 432, kind: "mystery", parentId: "SRP" },
     // Ancient SE Ruins
     { id: "sl-anc", text: "Puing Istana Kerajaan Kuno", sub: "Anomali Bahaya Extreme", x: 1738, y: 1236, kind: "orc", parentId: "ANC" }
   ],

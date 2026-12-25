@@ -1004,6 +1004,7 @@ input[type="range"] {
 .danger-tag.danger-Tinggi { background: rgba(224, 130, 42, 0.20); border-color: #e09142; color: #f6c48a; }
 .danger-tag.danger-Sedang { background: rgba(216, 164, 54, 0.16); border-color: var(--rule-brass); color: var(--ink-brass); }
 .danger-tag.danger-Rendah { background: rgba(53, 158, 103, 0.16); border-color: rgba(82, 204, 139, 0.5); color: #8be6b6; }
+[data-theme="parchment"] .meta-tag { color: var(--ink-brass) !important; border-color: var(--rule-brass) !important; background: rgba(138, 90, 20, 0.08); }
 [data-theme="parchment"] .danger-tag.danger-EXTREME { color: #9c1e18; }
 [data-theme="parchment"] .danger-tag.danger-Tinggi { color: #8c4409; }
 [data-theme="parchment"] .danger-tag.danger-Rendah { color: #196b3d; }
