@@ -1,5 +1,5 @@
 // Cincin Vespera — Complete World Atlas Dataset (2000 x 1500 coordinate system)
-window.VESPERA_CLOUD_API = ""; // Configured once Cloudflare Worker + D1 is deployed
+window.VESPERA_CLOUD_API = "https://vespera-atlas-api.vespera-world-atlas.workers.dev";
 window.VESPERA_DEFAULT_DATA = {
   world: {
     name: "Cincin Vespera",

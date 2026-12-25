@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vespera-atlas-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-25",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vespera-atlas-db",
+      "database_id": "5b155735-72a6-469d-bfb3-582a84ca48d1"
+    }
+  ]
+}

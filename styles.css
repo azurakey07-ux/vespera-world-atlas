@@ -867,10 +867,10 @@ html, body {
 /* === ILLUMINATED ROYAL BROWN PARCHMENT SCROLL INFOGRAPHIC (Surat / Gulungan Resmi Kerajaan!) === */
 .royal-scroll-dossier {
   position: absolute;
-  top: 66px;
-  right: 20px;
-  bottom: 50px;
-  width: 452px;
+  top: 78px;
+  right: 22px;
+  bottom: 48px;
+  width: 446px;
   max-width: calc(100vw - 28px);
   z-index: 34;
   display: flex;
@@ -886,8 +886,8 @@ html, body {
 }
 
 .royal-scroll-dossier.expanded {
-  top: 56px;
-  bottom: 48px;
+  top: 78px;
+  bottom: 108px;
   right: 50%;
   transform: translateX(50%);
   width: min(980px, 94vw);
@@ -941,7 +941,7 @@ html, body {
   color: #2c1e11;
   background:
     url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.68' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.085'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 50% 35%, rgba(244, 228, 194, 0.85) 0%, rgba(224, 198, 152, 0.94) 62%, rgba(191, 157, 106, 0.98) 100%);
+    radial-gradient(ellipse at 50% 35%, #f2e2c2 0%, #dfc496 62%, #c4a16c 100%);
   border-left: 2px solid #7e5c33;
   border-right: 2px solid #7e5c33;
   box-shadow:
@@ -1892,8 +1892,10 @@ input[type="range"] { width: 100%; accent-color: #c9a156; cursor: pointer; }
 }
 
 .modal-form, .outer-body { padding: 15px 18px; display: flex; flex-direction: column; gap: 10px; }
-.modal-form label, .outer-notes-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.modal-form label, .outer-notes-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
 .modal-form input, .modal-form select, .modal-form textarea, .outer-notes-label textarea {
+  width: 100%;
+  min-width: 0;
   padding: 7px 10px;
   border: 1px solid var(--gold-hair);
   background: rgba(10, 8, 6, 0.65);
