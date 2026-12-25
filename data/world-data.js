@@ -196,7 +196,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Cincin Vespera — Dunia yang Diketahui",
       subtitle: "Prolog · Lingkaran Dalam Peradaban",
       narration: "Selamat datang di Cincin Vespera—sebuah dunia tempat uap kuningan, pedang baja, dan sihir purba saling bertaut. Seluruh daratan dan lautan yang kau lihat hanyalah lingkaran dalam peradaban; di balik kabut batas cakrawala terbentang Benua Luar yang luasnya 2 hingga 3 kali lipat dari dunia yang kita kenal.",
-      audio: "assets/audio/bab-01.mp3",
+      audio: "assets/audio/bab-01.mp3?v=g38tts",
       x: 1000, y: 740, distance: 185, tiltDeg: 38, azimuthDeg: 0, sunHour: 13.5, locationId: null
     },
     {
@@ -205,7 +205,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Men-Aten — Heliopolis Emas",
       subtitle: "Kekaisaran Iunu-Aurum · Gurun Iunu-Kemet",
       narration: "Di jantung Gurun Iunu-Kemet berdirilah Men-Aten, ibu kota Kekaisaran Iunu-Aurum. Artefak legendaris di bawah pasirnya mengubah gurun ini menjadi oasis yang sangat makmur, sementara piramida emas dan menara uapnya menjadi poros Jalur Sutra sekaligus puncak teknologi dunia.",
-      audio: "assets/audio/bab-02.mp3",
+      audio: "assets/audio/bab-02.mp3?v=g38tts",
       x: 1118, y: 635, distance: 56, tiltDeg: 55, azimuthDeg: -20, sunHour: 16.2, locationId: "W1"
     },
     {
@@ -214,7 +214,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Mareth-Sal — Benteng Danau Pasang-Surut",
       subtitle: "Kekaisaran Mareth · Utara Valenmar",
       narration: "Di utara Benua Valenmar, Kekaisaran Mareth melindungi ibu kotanya di atas pulau kecil dalam danau dangkal yang mustahil dilewati kapal perang besar. Satu-satunya jalan batu buatan yang menghubungkannya dengan daratan akan tenggelam perlahan setiap kali air danau naik.",
-      audio: "assets/audio/bab-03.mp3",
+      audio: "assets/audio/bab-03.mp3?v=g38tts",
       x: 604, y: 318, distance: 50, tiltDeg: 56, azimuthDeg: 18, sunHour: 10.5, locationId: "W4"
     },
     {
@@ -223,7 +223,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Rimba Aeloria — Senjakala Bangsa Elf",
       subtitle: "Suaka Terisolasi · Barat Daya Valenmar",
       narration: "Di sudut barat daya, hutan purba Rimba Aeloria melingkari sebuah danau bundar yang sunyi tanpa satu pun jalan manusia menembusnya. Di balik naungan pepohonan inilah sisa-sisa terakhir bangsa Elf bertahan hidup di ambang kepunahan.",
-      audio: "assets/audio/bab-04.mp3",
+      audio: "assets/audio/bab-04.mp3?v=g38tts",
       x: 536, y: 668, distance: 52, tiltDeg: 54, azimuthDeg: -14, sunHour: 17.0, locationId: "ELF"
     },
     {
@@ -232,7 +232,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Selat Jormun — Perairan Sang Monster Laut",
       subtitle: "Legenda Nyata · Antara Dua Benua",
       narration: "Ombak dingin Selat Jormun menyimpan monster laut raksasa yang dianggap dongeng oleh kebanyakan orang, padahal ia benar-benar hidup di kedalaman. Setiap tahun, warga pesisir melarung batu sihir dan persembahan hidup demi menjaga jalur laut tetap damai.",
-      audio: "assets/audio/bab-05.mp3",
+      audio: "assets/audio/bab-05.mp3?v=g38tts",
       x: 1300, y: 383, distance: 54, tiltDeg: 55, azimuthDeg: 15, sunHour: 15.0, locationId: "SRP"
     },
     {
@@ -241,7 +241,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Skaldheim — Tanah Beku Purba",
       subtitle: "Kekaisaran Vornfrost & 2 Kerajaan Pulau Es",
       narration: "Artefak dan material sihir purba membekukan utara Benua Kaldorath dalam musim dingin abadi. Di balik barisan gunung salju tajam ini berdiri Kekaisaran Vornfrost bersama dua kerajaan pulau es, dihuni manusia berpopulasi kecil namun berfisik jauh melampaui bangsa lain.",
-      audio: "assets/audio/bab-06.mp3",
+      audio: "assets/audio/bab-06.mp3?v=g38tts",
       x: 1645, y: 210, distance: 58, tiltDeg: 58, azimuthDeg: -26, sunHour: 9.2, locationId: "E1"
     },
     {
@@ -250,7 +250,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Dataran Myrrha — Kesuburan yang Terbelenggu",
       subtitle: "Kekaisaran Myrrha & 4 Kerajaan Subur",
       narration: "Tepat di selatan pegunungan es, tanah Dataran Myrrha amat subur dan berpopulasi besar—namun 65% rakyatnya hidup miskin karena kemakmurannya dieksploitasi oleh segelintir bangsawan korup yang bahkan bersekongkol dengan oknum dari utara.",
-      audio: "assets/audio/bab-07.mp3",
+      audio: "assets/audio/bab-07.mp3?v=g38tts",
       x: 1695, y: 555, distance: 56, tiltDeg: 56, azimuthDeg: -16, sunHour: 14.5, locationId: "E5"
     },
     {
@@ -259,7 +259,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Kepulauan Kargath & Suaka Tiga Naga Kuno",
       subtitle: "Zona Bahaya EXTREME · Samudra Ashar",
       narration: "Di sepanjang pulau bulan sabit, 8 suku besar dan 19 suku bawahan Orc bertinggi 3 meter saling berperang tanpa henti karena tradisi dengan kekuatan fisik serta sihir luar biasa. Di tengah teluknya berdiri pulau kecil tempat tiga Naga Kuno berdarah murni menjaga artefak legendaris.",
-      audio: "assets/audio/bab-08.mp3",
+      audio: "assets/audio/bab-08.mp3?v=g38tts",
       x: 1215, y: 1035, distance: 56, tiltDeg: 58, azimuthDeg: 14, sunHour: 16.8, locationId: "ORC"
     },
     {
@@ -268,7 +268,7 @@ window.VESPERA_DEFAULT_DATA = {
       title: "Kepulauan Valyr-Mu — Misteri Kerajaan Kuno",
       subtitle: "Zona Bahaya EXTREME · Gerbang Benua Luar",
       narration: "Perjalanan berakhir di pojok tenggara, tempat Kepulauan Valyr-Mu tersembunyi tanpa satu pun rute pelayaran. Di balik karang dan kabut berbahaya inilah tersimpan puing-puing bekas kerajaan kuno—gerbang sunyi terakhir menuju samudra Benua Luar.",
-      audio: "assets/audio/bab-09.mp3",
+      audio: "assets/audio/bab-09.mp3?v=g38tts",
       x: 1710, y: 1265, distance: 62, tiltDeg: 56, azimuthDeg: -20, sunHour: 17.5, locationId: "ANC"
     }
   ],
