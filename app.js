@@ -11,9 +11,11 @@ import {
 
 CameraControls.install({ THREE });
 
-const STORAGE_KEY = "vespera_atlas_state_v4";
+const STORAGE_KEY = "vespera_atlas_state_v5";
 const OUTER_NOTES_KEY = "vespera_outer_notes_v1";
 const THEME_KEY = "vespera_atlas_theme_v2";
+const EDITOR_NAME_KEY = "vespera_editor_name_v1";
+const CLOUD_API = (window.VESPERA_CLOUD_API || "").replace(/\/+$/, "");
 
 const MAP_W = 2000;
 const MAP_H = 1500;
@@ -23,12 +25,27 @@ const SEA_LEVEL_NORM = 0.15;
 const BASE_TERRAIN_DISP = 11.0;
 
 // === STATE ===
+function mergeDefaultsIntoLocation(loc) {
+  const def = window.VESPERA_DEFAULT_DATA.locations.find((d) => d.id === loc.id);
+  if (!def) return loc;
+  return {
+    ...def,
+    ...loc,
+    image: loc.image || def.image,
+    epithet: loc.epithet !== undefined ? loc.epithet : def.epithet,
+    population: loc.population !== undefined ? loc.population : def.population,
+    climate: loc.climate !== undefined ? loc.climate : def.climate,
+    economy: loc.economy !== undefined ? loc.economy : def.economy
+  };
+}
+
 function loadState() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
       if (parsed && Array.isArray(parsed.locations)) {
+        parsed.locations = parsed.locations.map(mergeDefaultsIntoLocation);
         parsed.subLabels = parsed.subLabels || window.VESPERA_DEFAULT_DATA.subLabels;
         parsed.tourStops = window.VESPERA_DEFAULT_DATA.tourStops; // Always pick latest audio + scripts
         return parsed;
@@ -99,6 +116,168 @@ const editBanner = document.getElementById("edit-banner");
 const editBannerText = document.getElementById("edit-banner-text");
 const btnEditMode = document.getElementById("btn-edit-mode");
 const toastEl = document.getElementById("toast");
+const btnSyncCloud = document.getElementById("btn-sync-cloud");
+const cloudSyncText = document.getElementById("cloud-sync-text");
+const btnExpandScroll = document.getElementById("btn-expand-scroll");
+const expandScrollIcon = document.getElementById("expand-scroll-icon");
+
+let cloudLastSyncIso = null;
+let cloudSyncBusy = false;
+
+function setCloudStatus(mode, label) {
+  if (!btnSyncCloud || !cloudSyncText) return;
+  btnSyncCloud.classList.remove("synced", "syncing", "offline");
+  if (mode) btnSyncCloud.classList.add(mode);
+  cloudSyncText.textContent = label;
+}
+
+function getSavedEditorName() {
+  return (localStorage.getItem(EDITOR_NAME_KEY) || "").trim();
+}
+
+function saveEditorName(name) {
+  const clean = String(name || "").trim();
+  if (clean) localStorage.setItem(EDITOR_NAME_KEY, clean);
+}
+
+function formatIndoDate(isoStr) {
+  if (!isoStr) return "";
+  try {
+    const d = new Date(isoStr);
+    return d.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  } catch { return isoStr; }
+}
+
+function applyCloudPayload(cloud) {
+  if (!cloud || !cloud.ok) return false;
+  const baseDefaults = JSON.parse(JSON.stringify(window.VESPERA_DEFAULT_DATA));
+  const deletedSet = new Set(cloud.deletedIds || []);
+  const byId = new Map();
+
+  for (const loc of baseDefaults.locations) {
+    if (!deletedSet.has(loc.id)) byId.set(loc.id, loc);
+  }
+  for (const cloudLoc of cloud.locations || []) {
+    if (!deletedSet.has(cloudLoc.id)) {
+      byId.set(cloudLoc.id, mergeDefaultsIntoLocation(cloudLoc));
+    }
+  }
+
+  data.locations = Array.from(byId.values());
+  data.tourStops = window.VESPERA_DEFAULT_DATA.tourStops;
+
+  if (cloud.meta && cloud.meta.outer_notes && typeof cloud.meta.outer_notes.value === "string") {
+    localStorage.setItem(OUTER_NOTES_KEY, cloud.meta.outer_notes.value);
+    const el = document.getElementById("outer-world-notes");
+    if (el && document.activeElement !== el) el.value = cloud.meta.outer_notes.value;
+  }
+
+  saveState();
+  cloudLastSyncIso = cloud.latestUpdate || new Date().toISOString();
+  return true;
+}
+
+async function syncFromCloud(quiet = true) {
+  if (!CLOUD_API) {
+    setCloudStatus("offline", "Lokal");
+    return false;
+  }
+  if (cloudSyncBusy) return false;
+  cloudSyncBusy = true;
+  setCloudStatus("syncing", "Sinkron…");
+  try {
+    const res = await fetch(`${CLOUD_API}/api/atlas`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const payload = await res.json();
+    if (applyCloudPayload(payload)) {
+      if (citySys) rebuildCitiesOnly();
+      buildCss2dLabels();
+      renderChronicleDirectory();
+      if (selectedId) {
+        const activeLoc = data.locations.find((l) => l.id === selectedId);
+        if (activeLoc) renderInspector(activeLoc, { keepScroll: true });
+      }
+      setCloudStatus("synced", "Cloud");
+      if (!quiet) showToast("Data terbaru berhasil disinkronkan dari Database Cloud.");
+      return true;
+    }
+    throw new Error("Invalid payload");
+  } catch (err) {
+    console.warn("Cloud sync error:", err);
+    setCloudStatus("offline", "Offline");
+    if (!quiet) showToast("Tidak dapat menghubungi Database Cloud — memakai salinan lokal.");
+    return false;
+  } finally {
+    cloudSyncBusy = false;
+  }
+}
+
+async function saveLocationToCloud(loc, editorName) {
+  saveState();
+  if (!CLOUD_API) return { ok: false, localOnly: true };
+  setCloudStatus("syncing", "Simpan…");
+  try {
+    const res = await fetch(`${CLOUD_API}/api/locations/${encodeURIComponent(loc.id)}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Editor-Name": editorName
+      },
+      body: JSON.stringify({ editorName, location: loc })
+    });
+    const out = await res.json();
+    if (!res.ok || !out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+    if (out.location && out.location._meta) {
+      loc._meta = out.location._meta;
+      saveState();
+    }
+    setCloudStatus("synced", "Cloud");
+    return { ok: true, data: out };
+  } catch (err) {
+    console.warn("Cloud save error:", err);
+    setCloudStatus("offline", "Gagal");
+    return { ok: false, error: err.message };
+  }
+}
+
+async function deleteLocationInCloud(id, editorName) {
+  saveState();
+  if (!CLOUD_API) return { ok: false, localOnly: true };
+  setCloudStatus("syncing", "Hapus…");
+  try {
+    const res = await fetch(`${CLOUD_API}/api/locations/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { "X-Editor-Name": editorName }
+    });
+    const out = await res.json();
+    if (!res.ok || !out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+    setCloudStatus("synced", "Cloud");
+    return { ok: true };
+  } catch (err) {
+    setCloudStatus("offline", "Gagal");
+    return { ok: false, error: err.message };
+  }
+}
+
+async function saveOuterNotesToCloud(text, editorName) {
+  localStorage.setItem(OUTER_NOTES_KEY, text);
+  if (!CLOUD_API) return { ok: false, localOnly: true };
+  setCloudStatus("syncing", "Simpan…");
+  try {
+    const res = await fetch(`${CLOUD_API}/api/meta/outer-notes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Editor-Name": editorName },
+      body: JSON.stringify({ value: text, editorName })
+    });
+    const out = await res.json();
+    if (!res.ok || !out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+    setCloudStatus("synced", "Cloud");
+    return { ok: true, data: out };
+  } catch (err) {
+    setCloudStatus("offline", "Offline");
+    return { ok: false, error: err.message };
+  }
+}
 
 // === HELPERS ===
 function saveState() {
@@ -665,7 +844,6 @@ function buildCss2dLabels() {
     `;
     div.addEventListener("click", (e) => {
       e.stopPropagation();
-      stopTour(false);
       selectLocation(loc.id, false);
     });
     const obj = new CSS2DObject(div);
@@ -792,7 +970,37 @@ function resetWorldView(tiltDeg = 42, smooth = true) {
   flyCameraTo(1000, 745, 325, tiltDeg, 0, smooth);
 }
 
-// === LORE DOSSIER & CHRONICLE SPLIT-VIEW ===
+// === ILLUMINATED ROYAL PARCHMENT SCROLL INFOGRAPHIC & CHRONICLE ===
+function getBiomeMedallionSvg(loc) {
+  const txt = `${loc.climate || ""} ${loc.continent || ""} ${loc.category || ""}`.toLowerCase();
+  if (txt.includes("gurun") || txt.includes("iunu")) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="11" r="4"/><path d="M12 3v2M12 17v2M4 11h2M18 11h2M6.3 5.3l1.4 1.4M16.3 15.3l1.4 1.4M17.7 5.3l-1.4 1.4M7.7 15.3l-1.4 1.4M3 20l6-5 4 3 4-4 4 6"/></svg>';
+  }
+  if (txt.includes("es") || txt.includes("dingin") || txt.includes("skaldheim") || txt.includes("salju")) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/><circle cx="12" cy="12" r="2.5"/></svg>';
+  }
+  if (loc.category === "elf" || txt.includes("hutan") || txt.includes("rimba")) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 21V9M12 13c-4-1-6-4-6-8 4 0 6 2 6 6ZM12 11c4-1 6-4 6-8-4 0-6 2-6 6Z"/><path d="M7 21h10"/></svg>';
+  }
+  if (loc.category === "extreme" || txt.includes("naga") || txt.includes("orc")) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2 15 8l6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1 3-6Z"/></svg>';
+  }
+  if (txt.includes("laut") || txt.includes("selat") || txt.includes("danau") || txt.includes("pesisir") || txt.includes("pulau")) {
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><circle cx="12" cy="7" r="3"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 20h16M6 20V9l6-5 6 5v11M9 20v-5h6v5"/></svg>';
+}
+
+function getDefaultImageForLocation(loc) {
+  const def = window.VESPERA_DEFAULT_DATA.locations.find((d) => d.id === loc.id);
+  if (def && def.image) return def.image;
+  if (loc.category === "elf") return "assets/cities/rimba-aeloria.jpg";
+  if (loc.category === "extreme") return "assets/cities/kargath-orc.jpg";
+  if ((loc.climate || "").toLowerCase().includes("es")) return "assets/cities/arch-ice-island.jpg";
+  if ((loc.climate || "").toLowerCase().includes("gurun")) return "assets/cities/arch-desert-port.jpg";
+  return "assets/cities/arch-medieval-valley.jpg";
+}
+
 function buildLoreHtml(loc) {
   const lvl = loc.techLevel || 0;
   const gaugeHtml = `
@@ -801,6 +1009,7 @@ function buildLoreHtml(loc) {
       <span class="tech-num">${lvl}/5</span>
     </div>
   `;
+
   const connectedRoutes = data.routes.filter((r) => r.from === loc.id || r.to === loc.id);
   const routesHtml = connectedRoutes.length
     ? connectedRoutes.map((rt) => {
@@ -809,12 +1018,18 @@ function buildLoreHtml(loc) {
         const otherName = otherLoc ? `${otherLoc.name} (${otherLoc.code})` : otherId;
         return `
           <button class="route-link-btn" data-jump="${escapeHtml(otherId)}">
-            <span>${escapeHtml(rt.name)}<br><small style="color:var(--muted)">→ ${escapeHtml(otherName)}</small></span>
+            <span>${escapeHtml(rt.name)}<br><small>→ ${escapeHtml(otherName)}</small></span>
             <span class="route-tag ${rt.type}">${rt.type === "land" ? "Darat" : "Laut"}</span>
           </button>
         `;
       }).join("")
-    : `<div style="font-size:14px;color:var(--muted);font-style:italic;">Terisolasi — tidak terhubung rute resmi.</div>`;
+    : `<div style="font-size:14px;font-style:italic;opacity:0.75;">Terisolasi — tidak terhubung rute resmi.</div>`;
+
+  const imgSrc = loc.image || getDefaultImageForLocation(loc);
+  const waxClass =
+    loc.danger === "EXTREME" || loc.danger === "Tinggi" ? "" :
+    loc.category === "elf" ? " elf" :
+    loc.category === "mystery" ? " mystery" : " safe";
 
   const artifactsHtml = (loc.artifacts && loc.artifacts.length)
     ? `<div class="insp-block"><h3>Artefak &amp; Peninggalan</h3>${loc.artifacts.map((a) => `<div class="artifact-card">${escapeHtml(a)}</div>`).join("")}</div>` : "";
@@ -823,23 +1038,100 @@ function buildLoreHtml(loc) {
   const highlightsHtml = (loc.highlights && loc.highlights.length)
     ? `<div class="insp-block"><h3>Catatan Wilayah</h3><ul class="highlight-list">${loc.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join("")}</ul></div>` : "";
 
+  const auditText = loc._meta
+    ? `Disunting oleh <strong>${escapeHtml(loc._meta.updatedBy)}</strong> · ${escapeHtml(formatIndoDate(loc._meta.updatedAt))}`
+    : `Arsip Kanon Vespera · Siap disunting bersama`;
+
+  const historyBtnHtml = CLOUD_API
+    ? `<button class="history-link-btn" data-history="${escapeHtml(loc.id)}">Riwayat Revisi</button>`
+    : "";
+
   return `
-    <h2 class="insp-title">${escapeHtml(loc.name)}</h2>
-    <div class="insp-polity">${escapeHtml(loc.polity)}</div>
-    <div class="insp-continent">${escapeHtml(loc.continent)} · ${loc.x} E, ${loc.y} S</div>
-    <div class="insp-rule"></div>
-    <div class="insp-stats">
-      <div class="stat-box"><label>Teknologi Steampunk</label>${gaugeHtml}</div>
-      <div class="stat-box"><label>Jalur Terhubung</label><strong style="color:var(--gold-bright);font-size:14.5px">${connectedRoutes.length ? `${connectedRoutes.length} Rute Aktif` : "Terisolasi"}</strong></div>
+    <div class="medallion-row">
+      <div class="medallion-circle" title="Lambang Bioma">${getBiomeMedallionSvg(loc)}</div>
+      <div class="medallion-center-line">
+        <span class="medallion-kicker">Piagam Resmi Kartografi Vespera</span>
+        <div class="medallion-flourish"></div>
+      </div>
+      <div class="wax-seal-badge${waxClass}" title="Stempel Resmi & Tingkat Bahaya">
+        <span>${escapeHtml(loc.code)}<br>${escapeHtml(loc.danger === "EXTREME" ? "EXTR" : loc.danger.slice(0, 4).toUpperCase())}</span>
+      </div>
     </div>
-    <p class="insp-summary">“${escapeHtml(loc.summary)}”</p>
-    <div class="insp-block"><h3>Sejarah &amp; Lore</h3><p class="insp-lore">${escapeHtml(loc.lore)}</p></div>
-    ${artifactsHtml}${sublistHtml}${highlightsHtml}
-    <div class="insp-block"><h3>Akses Jalur</h3><div class="route-links">${routesHtml}</div></div>
+
+    <div class="scroll-title-block">
+      <h2 class="insp-title">${escapeHtml(loc.name)}</h2>
+      ${loc.epithet ? `<div class="insp-epithet">“${escapeHtml(loc.epithet)}”</div>` : ""}
+      <div class="insp-polity">${escapeHtml(loc.polity)}</div>
+      <div class="insp-continent">${escapeHtml(loc.continent)} · ${loc.x}° E, ${loc.y}° S</div>
+    </div>
+
+    <div class="codex-layout">
+      <div class="codex-col-visual">
+        <div class="scroll-art-stage" data-expand-art="1" title="Klik untuk memperluas / meringkas gulungan infografis">
+          <img src="${escapeHtml(imgSrc)}" alt="Ilustrasi ${escapeHtml(loc.name)}" loading="lazy" onerror="this.src='assets/cities/arch-medieval-valley.jpg'" />
+          <div class="scroll-art-caption">
+            <span>Sketsa Lapangan · ${escapeHtml(loc.name)}</span>
+            <span>${connectedRoutes.length ? `${connectedRoutes.length} Jalur Aktif` : "Wilayah Terisolasi"}</span>
+          </div>
+        </div>
+
+        <div class="codex-infographic-grid">
+          <div class="info-cell">
+            <span class="info-ico"><svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="3.2"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M15.7 4.3l-2.1 2.1M6.4 13.6l-2.1 2.1"/></svg></span>
+            <div>
+              <label>Teknologi Steampunk</label>
+              ${gaugeHtml}
+            </div>
+          </div>
+          <div class="info-cell">
+            <span class="info-ico"><svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7.5" cy="6.5" r="2.5"/><path d="M3 16c.5-3 2.5-4.5 4.5-4.5S11.5 13 12 16M13.5 7.5a2 2 0 1 0 0-4M14 11.5c1.8.3 3 1.5 3.3 4.5"/></svg></span>
+            <div>
+              <label>Populasi &amp; Skala</label>
+              <div class="info-val">${escapeHtml(loc.population || "Belum tercatat")}</div>
+            </div>
+          </div>
+          <div class="info-cell">
+            <span class="info-ico"><svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 15h12a3 3 0 0 0 .5-5.9A4.5 4.5 0 0 0 8 7.5 3.2 3.2 0 0 0 4 15Z"/></svg></span>
+            <div>
+              <label>Iklim &amp; Bioma</label>
+              <div class="info-val">${escapeHtml(loc.climate || loc.continent)}</div>
+            </div>
+          </div>
+          <div class="info-cell">
+            <span class="info-ico"><svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="10,2 17,7 14,17 6,17 3,7"/></svg></span>
+            <div>
+              <label>Ekonomi &amp; Kekuatan</label>
+              <div class="info-val">${escapeHtml(loc.economy || "Perdagangan Regional")}</div>
+            </div>
+          </div>
+        </div>
+
+        <p class="insp-summary">“${escapeHtml(loc.summary)}”</p>
+      </div>
+
+      <div class="codex-col-text">
+        <div class="insp-block" style="margin-top:4px;"><h3>Kronik &amp; Sejarah</h3><p class="insp-lore">${escapeHtml(loc.lore)}</p></div>
+        ${artifactsHtml}${sublistHtml}${highlightsHtml}
+        <div class="insp-block"><h3>Akses Jalur</h3><div class="route-links">${routesHtml}</div></div>
+      </div>
+    </div>
+
+    <div class="scroll-audit-stamp">
+      <span>${auditText}</span>
+      ${historyBtnHtml}
+    </div>
   `;
 }
 
-function renderInspector(loc) {
+function setScrollExpanded(expanded) {
+  inspector.classList.toggle("expanded", expanded);
+  expandScrollIcon.innerHTML = expanded
+    ? '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/>'
+    : '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>';
+  btnExpandScroll.title = expanded ? "Ringkas Gulungan ke Sisi Kanan" : "Perluas Gulungan Layar Penuh";
+}
+
+function renderInspector(loc, { keepScroll = false } = {}) {
   const cat = data.categories[loc.category] || data.categories.kingdom;
   const codeEl = document.getElementById("insp-code");
   codeEl.textContent = loc.code;
@@ -849,12 +1141,22 @@ function renderInspector(loc) {
   document.getElementById("insp-category").textContent = cat.label;
   const dangerEl = document.getElementById("insp-danger");
   dangerEl.textContent = `Bahaya: ${loc.danger}`;
-  dangerEl.className = `folio-danger danger-${loc.danger}`;
+  dangerEl.className = `scroll-danger-tag danger-${loc.danger}`;
 
+  const prevTop = inspectorBody.scrollTop;
   inspectorBody.innerHTML = buildLoreHtml(loc);
+  inspectorBody.scrollTop = keepScroll ? prevTop : 0;
+
   inspectorBody.querySelectorAll("[data-jump]").forEach((btn) => {
     btn.addEventListener("click", () => selectLocation(btn.getAttribute("data-jump"), true));
   });
+  inspectorBody.querySelectorAll("[data-expand-art]").forEach((el) => {
+    el.addEventListener("click", () => setScrollExpanded(!inspector.classList.contains("expanded")));
+  });
+  inspectorBody.querySelectorAll("[data-history]").forEach((btn) => {
+    btn.addEventListener("click", () => openRevisionHistory(loc.id, loc.name));
+  });
+
   inspector.classList.remove("closed");
 }
 
@@ -863,15 +1165,23 @@ function selectLocation(id, shouldFly = false) {
   if (!loc) return;
   selectedId = id;
   atmospherePanel.classList.add("hidden");
-  setActiveNavTab("map");
+
+  // PERSISTENT VOICE-OVER: NEVER stop audio! Gracefully tuck tour card into Mini Ribbon!
+  if (tourActive && !tourMinimized) {
+    setTourMinimized(true);
+  } else if (!tourActive) {
+    setActiveNavTab("map");
+  }
+
   buildCss2dLabels();
   highlightConnectedRoutes(id);
   renderInspector(loc);
-  if (shouldFly) flyCameraTo(loc.x + 48, loc.y, 76, 54, -14, true);
+  if (shouldFly) flyCameraTo(loc.x + 56, loc.y, 76, 54, -14, true);
 }
 
 function closeInspector() {
   selectedId = null;
+  setScrollExpanded(false);
   inspector.classList.add("closed");
   highlightConnectedRoutes(null);
   buildCss2dLabels();
@@ -899,12 +1209,17 @@ function renderChronicleDirectory() {
       chroniclePreview.innerHTML = `
         ${buildLoreHtml(loc)}
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--gold-hair);display:flex;gap:8px;">
-          <button id="btn-chronicle-fly" class="rpg-btn gold-btn">Terbang ke Lokasi di Peta 3D →</button>
+          <button id="btn-chronicle-fly" class="rpg-btn gold-btn">Buka Gulungan &amp; Terbang ke Lokasi →</button>
         </div>
       `;
+      chroniclePreview.querySelectorAll("[data-jump]").forEach((jbtn) => {
+        jbtn.addEventListener("click", () => {
+          chronicleModal.classList.add("hidden");
+          selectLocation(jbtn.getAttribute("data-jump"), true);
+        });
+      });
       document.getElementById("btn-chronicle-fly").addEventListener("click", () => {
         chronicleModal.classList.add("hidden");
-        stopTour(false);
         selectLocation(loc.id, true);
       });
     });
@@ -913,14 +1228,20 @@ function renderChronicleDirectory() {
 }
 
 // =========================================================================
-// CINEMATIC 3D STORY TOUR + FEMALE STORYTELLER VOICE-OVER ENGINE (BAB 1–9)
+// PERSISTENT FEMALE STORYTELLER VOICE-OVER ENGINE (BAB I–IX)
+// Keeps playing smoothly even when opening, reading, or editing any city!
 // =========================================================================
 const tourCard = document.getElementById("tour-card");
+const voMiniBar = document.getElementById("vo-mini-bar");
 const voWave = document.getElementById("vo-wave");
+const miniWave = document.getElementById("mini-wave");
 const voFill = document.getElementById("vo-fill");
+const miniFill = document.getElementById("mini-fill");
 const voTime = document.getElementById("vo-time");
+const miniTime = document.getElementById("mini-time");
 const voStatusLabel = document.getElementById("vo-status-label");
 const voPlayIcon = document.getElementById("vo-play-icon");
+const miniPlayIcon = document.getElementById("mini-play-icon");
 const voMuteIcon = document.getElementById("vo-mute-icon");
 const chapterDrawer = document.getElementById("tour-chapter-drawer");
 
@@ -928,6 +1249,7 @@ const voAudio = new Audio();
 voAudio.preload = "auto";
 
 let tourActive = false;
+let tourMinimized = false;
 let tourPaused = false;
 let tourMuted = false;
 let tourIndex = 0;
@@ -941,21 +1263,43 @@ function fmtSec(sec) {
 }
 
 function setVoPlayingUI(playing) {
-  voWave.classList.toggle("playing", playing && !tourMuted);
-  voPlayIcon.innerHTML = playing
+  const anim = playing && !tourMuted;
+  voWave.classList.toggle("playing", anim);
+  miniWave.classList.toggle("playing", anim);
+  const svgHtml = playing
     ? '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>'
     : '<polygon points="7,4 20,12 7,20"/>';
+  voPlayIcon.innerHTML = svgHtml;
+  miniPlayIcon.innerHTML = svgHtml;
+}
+
+function setTourMinimized(mini) {
+  tourMinimized = mini;
+  if (!tourActive) {
+    tourCard.classList.add("hidden");
+    voMiniBar.classList.add("hidden");
+    return;
+  }
+  tourCard.classList.toggle("hidden", mini);
+  voMiniBar.classList.toggle("hidden", !mini);
+  if (mini) chapterDrawer.classList.add("hidden");
 }
 
 voAudio.addEventListener("timeupdate", () => {
   if (voAudio.duration) {
-    voFill.style.width = `${(voAudio.currentTime / voAudio.duration) * 100}%`;
-    voTime.textContent = `${fmtSec(voAudio.currentTime)} / ${fmtSec(voAudio.duration)}`;
+    const pct = `${(voAudio.currentTime / voAudio.duration) * 100}%`;
+    const txt = `${fmtSec(voAudio.currentTime)} / ${fmtSec(voAudio.duration)}`;
+    voFill.style.width = pct;
+    miniFill.style.width = pct;
+    voTime.textContent = txt;
+    miniTime.textContent = txt;
   }
 });
 
 voAudio.addEventListener("loadedmetadata", () => {
-  voTime.textContent = `0:00 / ${fmtSec(voAudio.duration)}`;
+  const txt = `0:00 / ${fmtSec(voAudio.duration)}`;
+  voTime.textContent = txt;
+  miniTime.textContent = txt;
 });
 
 voAudio.addEventListener("play", () => setVoPlayingUI(true));
@@ -964,11 +1308,16 @@ voAudio.addEventListener("pause", () => setVoPlayingUI(false));
 voAudio.addEventListener("ended", () => {
   setVoPlayingUI(false);
   voFill.style.width = "100%";
+  miniFill.style.width = "100%";
   if (!tourActive || tourPaused) return;
   const stops = data.tourStops || [];
   if (tourIndex < stops.length - 1) {
     voStatusLabel.textContent = "Melanjutkan ke bab berikutnya…";
-    fallbackTimer = setTimeout(() => showTourStop(tourIndex + 1), 1500);
+    // Keep camera parked on the city scroll if user is reading a city!
+    fallbackTimer = setTimeout(() => {
+      const readingCity = Boolean(selectedId) || !inspector.classList.contains("closed");
+      showTourStop(tourIndex + 1, { moveCamera: !readingCity });
+    }, 1500);
   } else {
     voStatusLabel.textContent = "Akhir Kisah Cincin Vespera";
   }
@@ -983,11 +1332,11 @@ function renderChapterDrawer() {
     </button>
   `).join("");
   chapterDrawer.querySelectorAll("[data-ch]").forEach((btn) => {
-    btn.addEventListener("click", () => showTourStop(Number(btn.getAttribute("data-ch"))));
+    btn.addEventListener("click", () => showTourStop(Number(btn.getAttribute("data-ch")), { moveCamera: true }));
   });
 }
 
-function showTourStop(idx) {
+function showTourStop(idx, { moveCamera = true } = {}) {
   const stops = data.tourStops || [];
   if (!stops.length) return;
   clearTimeout(fallbackTimer);
@@ -995,28 +1344,34 @@ function showTourStop(idx) {
   tourIndex = (idx + stops.length) % stops.length;
   const stop = stops[tourIndex];
   const chLabel = stop.chapterNum || `Bab ${tourIndex + 1}`;
+  const shortTitle = stop.title.split("—")[0].trim();
 
   document.getElementById("tour-chapter-num").textContent = chLabel;
   document.getElementById("tour-subtitle").textContent = stop.subtitle;
   document.getElementById("tour-title").textContent = stop.title;
   document.getElementById("tour-narration").textContent = stop.narration;
   document.getElementById("tour-progress").textContent = `${tourIndex + 1} / ${stops.length}`;
+  document.getElementById("mini-ch").textContent = chLabel;
+  document.getElementById("mini-title").textContent = shortTitle;
   voStatusLabel.textContent = `Narator · ${chLabel}`;
   voFill.style.width = "0%";
+  miniFill.style.width = "0%";
   voTime.textContent = "0:00 / 0:00";
+  miniTime.textContent = "0:00 / 0:00";
 
   renderChapterDrawer();
 
-  if (typeof stop.sunHour === "number") {
-    document.getElementById("slider-sun").value = stop.sunHour;
-    updateSunLighting(stop.sunHour);
+  if (moveCamera) {
+    if (typeof stop.sunHour === "number") {
+      document.getElementById("slider-sun").value = stop.sunHour;
+      updateSunLighting(stop.sunHour);
+    }
+    const d2x = stop.id === "tour-overview" ? 315 : Math.max(66, stop.distance * 1.55);
+    flyCameraTo(stop.x, stop.y, d2x, stop.tiltDeg, stop.azimuthDeg, true);
+    highlightConnectedRoutes(stop.locationId);
   }
 
-  const d2x = stop.id === "tour-overview" ? 315 : Math.max(66, stop.distance * 1.55);
-  flyCameraTo(stop.x, stop.y, d2x, stop.tiltDeg, stop.azimuthDeg, true);
-  highlightConnectedRoutes(stop.locationId);
-
-  // Play crisp female storyteller voice-over MP3!
+  // Play expressive Gemini 3.8 TTS female narrator MP3!
   voAudio.pause();
   voAudio.currentTime = 0;
   if (stop.audio) {
@@ -1032,33 +1387,42 @@ function showTourStop(idx) {
 }
 
 function startTour() {
-  closeInspector();
   atmospherePanel.classList.add("hidden");
   chronicleModal.classList.add("hidden");
   setEditMode(false);
+  if (tourActive) {
+    // Already running: simply restore the full story card without restarting audio!
+    closeInspector();
+    setActiveNavTab("tour");
+    setTourMinimized(false);
+    return;
+  }
+  closeInspector();
   tourActive = true;
   tourPaused = false;
   setActiveNavTab("tour");
-  tourCard.classList.remove("hidden");
-  showTourStop(0);
+  setTourMinimized(false);
+  showTourStop(0, { moveCamera: true });
 }
 
 function stopTour(resetCam = false) {
   if (!tourActive) return;
   tourActive = false;
+  tourMinimized = false;
   tourPaused = false;
   clearTimeout(fallbackTimer);
   voAudio.pause();
   voAudio.currentTime = 0;
   setVoPlayingUI(false);
   tourCard.classList.add("hidden");
+  voMiniBar.classList.add("hidden");
   chapterDrawer.classList.add("hidden");
   setActiveNavTab("map");
   highlightConnectedRoutes(selectedId);
   if (resetCam) resetWorldView(42, true);
 }
 
-document.getElementById("btn-vo-toggle").addEventListener("click", () => {
+function toggleVoPlayback() {
   if (voAudio.paused) {
     tourPaused = false;
     voAudio.play().catch(() => {});
@@ -1067,7 +1431,10 @@ document.getElementById("btn-vo-toggle").addEventListener("click", () => {
     clearTimeout(fallbackTimer);
     voAudio.pause();
   }
-});
+}
+
+document.getElementById("btn-vo-toggle").addEventListener("click", toggleVoPlayback);
+document.getElementById("btn-mini-toggle").addEventListener("click", toggleVoPlayback);
 
 document.getElementById("btn-vo-replay").addEventListener("click", () => {
   tourPaused = false;
@@ -1079,22 +1446,43 @@ document.getElementById("btn-vo-replay").addEventListener("click", () => {
 document.getElementById("btn-vo-mute").addEventListener("click", () => {
   tourMuted = !tourMuted;
   voAudio.muted = tourMuted;
-  voWave.classList.toggle("playing", !voAudio.paused && !tourMuted);
+  const anim = !voAudio.paused && !tourMuted;
+  voWave.classList.toggle("playing", anim);
+  miniWave.classList.toggle("playing", anim);
   voMuteIcon.innerHTML = tourMuted
     ? '<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="m22 9-6 6M16 9l6 6"/>'
     : '<polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/>';
 });
 
-document.getElementById("vo-track").addEventListener("click", (e) => {
+function seekVoByClick(e) {
   if (!voAudio.duration) return;
   const r = e.currentTarget.getBoundingClientRect();
   const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   voAudio.currentTime = ratio * voAudio.duration;
-});
+}
+document.getElementById("vo-track").addEventListener("click", seekVoByClick);
+document.getElementById("mini-track").addEventListener("click", seekVoByClick);
 
-document.getElementById("btn-tour-prev").addEventListener("click", () => { tourPaused = false; showTourStop(tourIndex - 1); });
-document.getElementById("btn-tour-next").addEventListener("click", () => { tourPaused = false; showTourStop(tourIndex + 1); });
+document.getElementById("btn-tour-prev").addEventListener("click", () => { tourPaused = false; showTourStop(tourIndex - 1, { moveCamera: true }); });
+document.getElementById("btn-tour-next").addEventListener("click", () => { tourPaused = false; showTourStop(tourIndex + 1, { moveCamera: true }); });
+document.getElementById("btn-mini-prev").addEventListener("click", () => {
+  tourPaused = false;
+  const readingCity = Boolean(selectedId) || !inspector.classList.contains("closed");
+  showTourStop(tourIndex - 1, { moveCamera: !readingCity });
+});
+document.getElementById("btn-mini-next").addEventListener("click", () => {
+  tourPaused = false;
+  const readingCity = Boolean(selectedId) || !inspector.classList.contains("closed");
+  showTourStop(tourIndex + 1, { moveCamera: !readingCity });
+});
 document.getElementById("btn-tour-chapters").addEventListener("click", () => chapterDrawer.classList.toggle("hidden"));
+document.getElementById("btn-tour-minimize").addEventListener("click", () => setTourMinimized(true));
+document.getElementById("btn-mini-expand").addEventListener("click", () => {
+  closeInspector();
+  setActiveNavTab("tour");
+  setTourMinimized(false);
+});
+document.getElementById("btn-mini-stop").addEventListener("click", () => stopTour(false));
 document.getElementById("btn-tour-stop").addEventListener("click", () => stopTour(true));
 
 // === TOP NAV TABS ===
@@ -1189,7 +1577,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   if (pt) hudCoords.textContent = `${pt.x} E · ${pt.y} S`;
 });
 renderer.domElement.addEventListener("pointerdown", (e) => { downPos = { x: e.clientX, y: e.clientY }; });
-renderer.domElement.addEventListener("pointerup", (e) => {
+renderer.domElement.addEventListener("pointerup", async (e) => {
   if (e.button !== 0 || Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
   if (relocatingPinId) {
     const pt = raycastTerrain(e.clientX, e.clientY);
@@ -1197,9 +1585,12 @@ renderer.domElement.addEventListener("pointerup", (e) => {
       const loc = data.locations.find((l) => l.id === relocatingPinId);
       if (loc) {
         loc.x = pt.x; loc.y = pt.y;
-        saveState();
+        const editorName = getSavedEditorName() || "Kartografer";
+        const res = await saveLocationToCloud(loc, editorName);
         rebuildCitiesOnly();
-        showToast(`Posisi "${loc.name}" dipindahkan ke (${pt.x}, ${pt.y})`);
+        showToast(res.ok
+          ? `Posisi "${loc.name}" dipindahkan & tersimpan ke Cloud (${pt.x}, ${pt.y})`
+          : `Posisi "${loc.name}" dipindahkan ke (${pt.x}, ${pt.y})`);
         relocatingPinId = null;
         setEditMode(false);
         selectLocation(loc.id, false);
@@ -1213,10 +1604,16 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   }
 });
 
-// === EDIT MODAL ===
+// === EDIT ROYAL SCROLL MODAL + CUSTOM IMAGE UPLOADER + REVISION HISTORY ===
 const modalEdit = document.getElementById("modal-edit");
 const formEdit = document.getElementById("form-edit-location");
 const btnDeletePin = document.getElementById("btn-delete-pin");
+const btnSaveEdit = document.getElementById("btn-save-edit");
+const editImageUrl = document.getElementById("edit-image-url");
+const editImgPreview = document.getElementById("edit-img-preview");
+const editImageFile = document.getElementById("edit-image-file");
+const modalHistory = document.getElementById("modal-history");
+const historyListEl = document.getElementById("history-list");
 
 function setEditMode(enabled, customBanner = null) {
   editMode = enabled;
@@ -1235,78 +1632,226 @@ function rebuildCitiesOnly() {
   scene.add(citySys.group);
 }
 
+function updateEditImgPreview(url) {
+  editImgPreview.src = url || "assets/cities/arch-medieval-valley.jpg";
+}
+
+editImageUrl.addEventListener("input", () => updateEditImgPreview(editImageUrl.value.trim()));
+
+async function compressImageFileToDataUrl(file, maxW = 960, quality = 0.80) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Gagal membaca berkas gambar."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Format gambar tidak didukung."));
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#e4d0aa";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        let dataUrl = canvas.toDataURL("image/jpeg", quality);
+        if (dataUrl.length > 340_000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+editImageFile.addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  try {
+    showToast("Mengompresi gambar untuk penyimpanan Cloud…");
+    const dataUrl = await compressImageFileToDataUrl(f);
+    editImageUrl.value = dataUrl;
+    updateEditImgPreview(dataUrl);
+    showToast(`Ilustrasi "${f.name}" siap disimpan ke Cloud!`);
+  } catch (err) {
+    showToast(err.message || "Gagal memproses gambar.");
+  } finally {
+    e.target.value = "";
+  }
+});
+
+document.getElementById("btn-reset-art").addEventListener("click", () => {
+  const id = document.getElementById("edit-id").value;
+  const def = window.VESPERA_DEFAULT_DATA.locations.find((d) => d.id === id);
+  const url = def?.image || "assets/cities/arch-medieval-valley.jpg";
+  editImageUrl.value = url;
+  updateEditImgPreview(url);
+});
+
 function openEditModal(loc = null, newCoords = null) {
   const isNew = !loc;
-  document.getElementById("modal-edit-title").textContent = isNew ? "Tambah Lokasi Baru" : `Sunting — ${loc.name}`;
+  document.getElementById("modal-edit-title").textContent = isNew ? "Tambah Gulungan Lokasi Baru" : `Sunting Gulungan — ${loc.name}`;
   document.getElementById("edit-id").value = isNew ? "" : loc.id;
+  document.getElementById("edit-editor-name").value = getSavedEditorName();
   document.getElementById("edit-code").value = isNew ? `P${data.locations.length + 1}` : loc.code;
   document.getElementById("edit-name").value = isNew ? "" : loc.name;
+  document.getElementById("edit-epithet").value = isNew ? "" : (loc.epithet || "");
   document.getElementById("edit-polity").value = isNew ? "" : loc.polity;
   document.getElementById("edit-continent").value = isNew ? "Benua Valenmar" : loc.continent;
   document.getElementById("edit-category").value = isNew ? "kingdom" : loc.category;
   document.getElementById("edit-danger").value = isNew ? "Rendah" : loc.danger;
+  document.getElementById("edit-population").value = isNew ? "" : (loc.population || "");
+  document.getElementById("edit-climate").value = isNew ? "" : (loc.climate || "");
+  document.getElementById("edit-economy").value = isNew ? "" : (loc.economy || "");
   document.getElementById("edit-tech").value = isNew ? 2 : (loc.techLevel ?? 2);
   document.getElementById("edit-x").value = isNew ? newCoords.x : loc.x;
   document.getElementById("edit-y").value = isNew ? newCoords.y : loc.y;
+  const imgUrl = isNew ? "assets/cities/arch-medieval-valley.jpg" : (loc.image || getDefaultImageForLocation(loc));
+  editImageUrl.value = imgUrl;
+  updateEditImgPreview(imgUrl);
   document.getElementById("edit-summary").value = isNew ? "" : loc.summary;
   document.getElementById("edit-lore").value = isNew ? "" : loc.lore;
   document.getElementById("edit-artifacts").value = isNew ? "" : (loc.artifacts || []).join("\n");
   document.getElementById("edit-highlights").value = isNew ? "" : (loc.highlights || []).join("\n");
+  document.getElementById("edit-sublist-title").value = isNew ? "" : (loc.sublistTitle || "");
+  document.getElementById("edit-sublist").value = isNew ? "" : (loc.sublist || []).join("\n");
   btnDeletePin.classList.toggle("hidden", isNew);
+  btnSaveEdit.textContent = CLOUD_API ? "Simpan ke Cloud" : "Simpan Lokal";
+  btnSaveEdit.disabled = false;
   modalEdit.classList.remove("hidden");
 }
 
 function closeEditModal() { modalEdit.classList.add("hidden"); }
 
-formEdit.addEventListener("submit", (e) => {
+formEdit.addEventListener("submit", async (e) => {
   e.preventDefault();
+  const editorName = document.getElementById("edit-editor-name").value.trim() || "Kartografer";
+  saveEditorName(editorName);
+
   const existingId = document.getElementById("edit-id").value;
   const code = document.getElementById("edit-code").value.trim().toUpperCase();
+  const existingLoc = existingId ? data.locations.find((l) => l.id === existingId) : null;
+
   const updated = {
     id: existingId || `${code}_${Date.now().toString(36)}`,
     code,
     name: document.getElementById("edit-name").value.trim(),
+    mapLabel: existingLoc?.mapLabel,
+    epithet: document.getElementById("edit-epithet").value.trim(),
     polity: document.getElementById("edit-polity").value.trim(),
     continent: document.getElementById("edit-continent").value.trim(),
     category: document.getElementById("edit-category").value,
     danger: document.getElementById("edit-danger").value,
+    population: document.getElementById("edit-population").value.trim(),
+    climate: document.getElementById("edit-climate").value.trim(),
+    economy: document.getElementById("edit-economy").value.trim(),
     techLevel: Math.max(0, Math.min(5, Number(document.getElementById("edit-tech").value) || 0)),
     x: Math.max(0, Math.min(MAP_W, Number(document.getElementById("edit-x").value) || 0)),
     y: Math.max(0, Math.min(MAP_H, Number(document.getElementById("edit-y").value) || 0)),
+    image: editImageUrl.value.trim() || getDefaultImageForLocation({ id: existingId, category: document.getElementById("edit-category").value }),
     summary: document.getElementById("edit-summary").value.trim(),
     lore: document.getElementById("edit-lore").value.trim(),
     artifacts: document.getElementById("edit-artifacts").value.split("\n").map((s) => s.trim()).filter(Boolean),
-    highlights: document.getElementById("edit-highlights").value.split("\n").map((s) => s.trim()).filter(Boolean)
+    highlights: document.getElementById("edit-highlights").value.split("\n").map((s) => s.trim()).filter(Boolean),
+    sublistTitle: document.getElementById("edit-sublist-title").value.trim(),
+    sublist: document.getElementById("edit-sublist").value.split("\n").map((s) => s.trim()).filter(Boolean),
+    labelAbove: existingLoc?.labelAbove
   };
+
   if (existingId) {
     const idx = data.locations.findIndex((l) => l.id === existingId);
-    if (idx !== -1) {
-      updated.mapLabel = data.locations[idx].mapLabel;
-      updated.sublistTitle = data.locations[idx].sublistTitle;
-      updated.sublist = data.locations[idx].sublist;
-      data.locations[idx] = updated;
-    }
-    showToast(`Catatan "${updated.name}" diperbarui.`);
+    if (idx !== -1) data.locations[idx] = updated;
   } else {
     data.locations.push(updated);
-    showToast(`Penanda "${updated.name}" ditambahkan.`);
   }
-  saveState();
+
+  btnSaveEdit.disabled = true;
+  btnSaveEdit.textContent = "Menyimpan…";
+
+  const cloudRes = await saveLocationToCloud(updated, editorName);
   rebuildCitiesOnly();
+  renderChronicleDirectory();
   closeEditModal();
   selectLocation(updated.id, false);
+
+  if (cloudRes.ok) {
+    showToast(`Gulungan "${updated.name}" tersimpan ke Cloud oleh ${editorName}!`);
+  } else if (cloudRes.localOnly) {
+    showToast(`Gulungan "${updated.name}" disimpan secara lokal.`);
+  } else {
+    showToast(`Disimpan lokal (Cloud gagal: ${cloudRes.error || "offline"}).`);
+  }
 });
 
-btnDeletePin.addEventListener("click", () => {
+btnDeletePin.addEventListener("click", async () => {
   const id = document.getElementById("edit-id").value;
-  if (!id) return;
+  if (!id || !confirm("Hapus lokasi ini dari peta? (Salinan cadangan tetap aman di Riwayat Cloud)")) return;
+  const editorName = document.getElementById("edit-editor-name").value.trim() || getSavedEditorName() || "Kartografer";
+  saveEditorName(editorName);
   data.locations = data.locations.filter((l) => l.id !== id);
-  saveState();
+  const cloudRes = await deleteLocationInCloud(id, editorName);
   rebuildCitiesOnly();
+  renderChronicleDirectory();
   closeEditModal();
   closeInspector();
-  showToast("Penanda dihapus.");
+  showToast(cloudRes.ok ? "Lokasi dihapus & disinkronkan ke Cloud." : "Penanda dihapus secara lokal.");
 });
+
+async function openRevisionHistory(locId, locName) {
+  document.getElementById("modal-history-title").textContent = `Riwayat Revisi — ${locName}`;
+  historyListEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Memuat riwayat dari Database Cloud…</div>`;
+  modalHistory.classList.remove("hidden");
+
+  if (!CLOUD_API) {
+    historyListEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Database Cloud belum aktif.</div>`;
+    return;
+  }
+
+  try {
+    const res = await fetch(`${CLOUD_API}/api/history/${encodeURIComponent(locId)}`, { cache: "no-store" });
+    const out = await res.json();
+    const list = out.history || [];
+    if (!list.length) {
+      historyListEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-style:italic;">Belum ada riwayat suntingan Cloud untuk wilayah ini — masih menggunakan arsip kanon asli.</div>`;
+      return;
+    }
+    historyListEl.innerHTML = list.map((rev, i) => `
+      <div class="history-row">
+        <div>
+          <strong>${escapeHtml(rev.editorName)} · <em>${escapeHtml(rev.action === "create" ? "Dibuat" : rev.action === "delete" ? "Dihapus" : "Disunting")}</em></strong>
+          <small>${escapeHtml(formatIndoDate(rev.createdAt))} — ${escapeHtml((rev.snapshot?.summary || "").slice(0, 72))}…</small>
+        </div>
+        ${rev.snapshot ? `<button class="rpg-btn" data-restore-idx="${i}">Pulihkan</button>` : ""}
+      </div>
+    `).join("");
+
+    historyListEl.querySelectorAll("[data-restore-idx]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const rev = list[Number(btn.getAttribute("data-restore-idx"))];
+        if (!rev?.snapshot) return;
+        const editorName = getSavedEditorName() || "Kartografer";
+        const restored = mergeDefaultsIntoLocation(rev.snapshot);
+        const idx = data.locations.findIndex((l) => l.id === restored.id);
+        if (idx !== -1) data.locations[idx] = restored;
+        else data.locations.push(restored);
+        const saveRes = await saveLocationToCloud(restored, `${editorName} (Pulihkan)`);
+        rebuildCitiesOnly();
+        renderChronicleDirectory();
+        modalHistory.classList.add("hidden");
+        selectLocation(restored.id, false);
+        showToast(saveRes.ok ? `Versi oleh ${rev.editorName} berhasil dipulihkan ke Cloud!` : "Versi dipulihkan secara lokal.");
+      });
+    });
+  } catch (err) {
+    historyListEl.innerHTML = `<div style="padding:18px;text-align:center;color:#eb938a;">Gagal memuat riwayat: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+document.getElementById("btn-close-history").addEventListener("click", () => modalHistory.classList.add("hidden"));
 
 // === OUTER EXPANSE MODAL ===
 const modalOuter = document.getElementById("modal-outer");
@@ -1315,13 +1860,23 @@ const outerSaveStatus = document.getElementById("outer-save-status");
 function openOuterModal() {
   atmospherePanel.classList.add("hidden");
   outerNotesEl.value = localStorage.getItem(OUTER_NOTES_KEY) || "";
-  outerSaveStatus.textContent = "";
+  outerSaveStatus.textContent = CLOUD_API ? "Siap disinkronkan ke Database Cloud" : "";
   setActiveNavTab("outer");
   modalOuter.classList.remove("hidden");
 }
 outerNotesEl.addEventListener("input", () => {
   localStorage.setItem(OUTER_NOTES_KEY, outerNotesEl.value);
-  outerSaveStatus.textContent = "Tersimpan otomatis";
+  outerSaveStatus.textContent = "Tersimpan lokal — klik Simpan ke Cloud agar teman melihatnya";
+});
+document.getElementById("btn-save-outer-cloud").addEventListener("click", async () => {
+  const editorName = getSavedEditorName() || prompt("Masukkan nama kamu untuk stempel catatan:") || "Kartografer";
+  saveEditorName(editorName);
+  outerSaveStatus.textContent = "Menyimpan ke Cloud…";
+  const res = await saveOuterNotesToCloud(outerNotesEl.value, editorName);
+  outerSaveStatus.textContent = res.ok
+    ? `Tersimpan di Cloud oleh ${editorName}`
+    : "Tersimpan secara lokal (Cloud tidak terjangkau)";
+  if (res.ok) showToast("Catatan Benua Luar tersimpan ke Cloud!");
 });
 
 // === ASSET INITIALIZATION ===
@@ -1376,6 +1931,13 @@ async function initAssets() {
     updateSunLighting(sunHour);
     resizeView();
     resetWorldView(42, false);
+
+    // Fetch live collaborative edits from Cloudflare D1 in background!
+    syncFromCloud(true);
+    setInterval(() => { if (!document.hidden && modalEdit.classList.contains("hidden")) syncFromCloud(true); }, 45000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && modalEdit.classList.contains("hidden")) syncFromCloud(true);
+    });
   } catch (err) {
     console.error("Failed to load assets:", err);
     showToast("Gagal memuat sebagian aset 3D.");
@@ -1386,6 +1948,8 @@ async function initAssets() {
 }
 
 // === BUTTON BINDINGS ===
+btnSyncCloud.addEventListener("click", () => syncFromCloud(false));
+btnExpandScroll.addEventListener("click", () => setScrollExpanded(!inspector.classList.contains("expanded")));
 document.getElementById("btn-close-inspector").addEventListener("click", closeInspector);
 document.getElementById("btn-focus-pin").addEventListener("click", () => {
   const loc = data.locations.find((l) => l.id === selectedId);
@@ -1513,12 +2077,14 @@ btnTheme.addEventListener("click", () => {
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    if (!modalEdit.classList.contains("hidden")) closeEditModal();
+    if (!modalHistory.classList.contains("hidden")) modalHistory.classList.add("hidden");
+    else if (!modalEdit.classList.contains("hidden")) closeEditModal();
     else if (!chronicleModal.classList.contains("hidden")) { chronicleModal.classList.add("hidden"); setActiveNavTab(tourActive ? "tour" : "map"); }
     else if (!atmospherePanel.classList.contains("hidden")) { atmospherePanel.classList.add("hidden"); setActiveNavTab(tourActive ? "tour" : "map"); }
     else if (!modalOuter.classList.contains("hidden")) { modalOuter.classList.add("hidden"); setActiveNavTab(tourActive ? "tour" : "map"); }
-    else if (tourActive) stopTour(false);
+    else if (inspector.classList.contains("expanded")) setScrollExpanded(false);
     else if (!inspector.classList.contains("closed")) closeInspector();
+    else if (tourActive && !tourMinimized) setTourMinimized(true);
   }
 });
 

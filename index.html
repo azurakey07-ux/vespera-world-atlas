@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=scroll1" />
 </head>
 <body>
   <main id="map-viewport" class="map-viewport">
@@ -15,7 +15,7 @@
     <div id="webgl-mount" class="webgl-mount"></div>
     <div id="css2d-mount" class="css2d-mount" data-lod="1"></div>
 
-    <!-- AMBIENT WARM ESPRESSO EDGE VIGNETTES (Reference 2: borderless map integration) -->
+    <!-- AMBIENT WARM ESPRESSO EDGE VIGNETTES -->
     <div class="edge-vignette" aria-hidden="true"></div>
 
     <!-- LOADING VEIL -->
@@ -31,11 +31,11 @@
           <circle cx="32" cy="32" r="3.5" fill="currentColor" />
         </svg>
         <div class="loader-title">Cincin Vespera</div>
-        <div class="loader-sub">Membentangkan Peta Relief 3D &amp; Kisah Nusantara Vespera…</div>
+        <div class="loader-sub">Membentangkan Peta Relief 3D &amp; Gulungan Kerajaan…</div>
       </div>
     </div>
 
-    <!-- TOP CENTERED RPG NAVIGATION (Reference 2: Area Map / Chapters / Index) -->
+    <!-- TOP CENTERED RPG NAVIGATION -->
     <header class="top-rpg-nav">
       <div class="nav-masthead">
         <span class="masthead-title">Cincin Vespera</span>
@@ -68,9 +68,9 @@
       </nav>
     </header>
 
-    <!-- TOP-LEFT TACTILE STATUS CLUSTER (Reference 1: Hanging Parchment Tag + Soot-Charcoal Panel) -->
-    <div class="status-cluster" id="status-cluster" title="Klik untuk atur waktu matahari & atmosfer">
-      <div class="hanging-tag" id="btn-quick-sun">
+    <!-- TOP-LEFT TACTILE STATUS CLUSTER -->
+    <div class="status-cluster" id="status-cluster">
+      <div class="hanging-tag" id="btn-quick-sun" title="Klik untuk atur waktu matahari & atmosfer">
         <div class="tag-clasp" aria-hidden="true"></div>
         <svg class="tag-compass" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4">
           <circle cx="12" cy="12" r="5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
@@ -83,7 +83,13 @@
 
       <div class="charcoal-plaque">
         <div class="plaque-main">
-          <div class="plaque-name">Orbis Cognitus</div>
+          <div class="plaque-name-row">
+            <span class="plaque-name">Orbis Cognitus</span>
+            <button id="btn-sync-cloud" class="cloud-pill" title="Sinkronkan ulang data terbaru dari Database Cloud">
+              <i class="cloud-dot"></i>
+              <span id="cloud-sync-text">Cloud</span>
+            </button>
+          </div>
           <div class="plaque-sub">5 Kekaisaran · 13 Kerajaan · 27 Suku Orc</div>
           <div class="plaque-meter-row">
             <span class="meter-label" id="hud-lod">Skala Dunia</span>
@@ -104,7 +110,7 @@
       </div>
     </div>
 
-    <!-- LEFT BORDERLESS FILTER LIST WITH EYE TOGGLES (Reference 2: Area Map Left Filter) -->
+    <!-- LEFT BORDERLESS FILTER LIST WITH EYE TOGGLES -->
     <aside id="left-filter" class="floating-filter" aria-label="Filter Layer Peta">
       <div class="filter-heading">
         <span>Filter Peta</span>
@@ -171,7 +177,7 @@
       </div>
     </aside>
 
-    <!-- RESTORE FILTER BUTTON (when collapsed) -->
+    <!-- RESTORE FILTER BUTTON -->
     <button id="btn-show-filter" class="filter-restore-btn hidden" title="Tampilkan Filter Peta">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 18 6-6-6-6"/></svg>
       <span>Filter</span>
@@ -181,12 +187,36 @@
     <div id="edit-banner" class="edit-banner hidden">
       <span id="edit-banner-text"><strong>Mode Kartografer:</strong> Klik permukaan peta 3D untuk menanam penanda baru.</span>
       <div class="edit-banner-actions">
-        <button id="btn-reset-data" class="rpg-btn subtle-danger">Reset Bawaan</button>
+        <button id="btn-reset-data" class="rpg-btn subtle-danger">Reset Lokal</button>
         <button id="btn-exit-edit" class="rpg-btn gold-btn">Selesai</button>
       </div>
     </div>
 
-    <!-- TACTILE STACKED-PARCHMENT VOICE-OVER STORY TOUR CARD (Reference 1: Tracked Goals + Terracotta Bookmark Ribbon!) -->
+    <!-- PERSISTENT MINI VOICE-OVER RIBBON (stays playing while reading any city scroll!) -->
+    <div id="vo-mini-bar" class="vo-mini-ribbon hidden" aria-label="Pemutar Narator Mini">
+      <button id="btn-mini-toggle" class="vo-play-btn mini-play" title="Putar / Jeda Suara Narator">
+        <svg id="mini-play-icon" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
+      </button>
+      <div class="vo-wave mini-wave" id="mini-wave" aria-hidden="true">
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <div class="mini-info">
+        <div class="mini-title-row">
+          <strong id="mini-ch">Bab I</strong>
+          <span id="mini-title">Cincin Vespera</span>
+        </div>
+        <div class="mini-prog-row">
+          <div class="mini-track" id="mini-track"><div class="mini-fill" id="mini-fill"></div></div>
+          <span id="mini-time">0:00 / 0:00</span>
+        </div>
+      </div>
+      <button id="btn-mini-prev" class="mini-icon-btn" title="Bab Sebelumnya">‹</button>
+      <button id="btn-mini-next" class="mini-icon-btn" title="Bab Berikutnya">›</button>
+      <button id="btn-mini-expand" class="mini-expand-btn" title="Tampilkan Kartu Narasi Lengkap">Buka</button>
+      <button id="btn-mini-stop" class="mini-icon-btn" title="Hentikan Narasi">×</button>
+    </div>
+
+    <!-- TACTILE STACKED-PARCHMENT VOICE-OVER STORY TOUR CARD -->
     <section id="tour-card" class="parchment-story-card hidden" aria-label="Narasi Tur Dunia">
       <div class="bookmark-ribbon" aria-hidden="true">
         <svg viewBox="0 0 20 28" width="15" height="22" fill="none" stroke="currentColor" stroke-width="1.2">
@@ -240,43 +270,68 @@
         <button id="btn-tour-prev" class="parch-btn">← Sebelumnya</button>
         <button id="btn-tour-next" class="parch-btn parch-primary">Berikutnya →</button>
         <button id="btn-tour-chapters" class="parch-btn" title="Daftar 9 Bab">Daftar Bab</button>
-        <button id="btn-tour-stop" class="parch-btn parch-close">Tutup</button>
+        <button id="btn-tour-minimize" class="parch-btn" title="Kecilkan ke Pita Mini (Suara Tetap Jalan)">Mini</button>
+        <button id="btn-tour-stop" class="parch-btn parch-close" title="Hentikan Tur & Suara">Tutup</button>
       </div>
 
       <div id="tour-chapter-drawer" class="chapter-drawer hidden"></div>
     </section>
 
-    <!-- RIGHT FILIGREE LORE DOSSIER CARD (Reference 2: Meeting with Théoden Card + Corner Filigree!) -->
-    <aside id="inspector-panel" class="filigree-dossier closed" aria-label="Dossier Wilayah">
-      <!-- 4 Ornamental Corner Filigrees -->
-      <span class="corner tl" aria-hidden="true"></span>
-      <span class="corner tr" aria-hidden="true"></span>
-      <span class="corner bl" aria-hidden="true"></span>
-      <span class="corner br" aria-hidden="true"></span>
-
-      <div class="dossier-top">
-        <div class="dossier-badges">
-          <span id="insp-code" class="seal-chip">W1</span>
-          <span id="insp-category" class="folio-cat">Kekaisaran</span>
-          <span id="insp-danger" class="folio-danger">Rendah</span>
-        </div>
-        <button id="btn-close-inspector" class="subtle-close" title="Tutup (Esc)" aria-label="Tutup">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
+    <!-- ILLUMINATED ROYAL BROWN PARCHMENT SCROLL INFOGRAPHIC (Surat / Gulungan Resmi Kerajaan!) -->
+    <aside id="inspector-panel" class="royal-scroll-dossier closed" aria-label="Gulungan Infografis Kerajaan">
+      <!-- Top Wooden & Brass Scroll Roller -->
+      <div class="scroll-rod top-rod" aria-hidden="true">
+        <span class="rod-finial left"></span>
+        <span class="rod-shaft"></span>
+        <span class="rod-finial right"></span>
       </div>
 
-      <div id="inspector-body" class="dossier-body"></div>
+      <!-- Aged Brown Parchment Sheet Body -->
+      <div class="scroll-parchment-shell">
+        <span class="scroll-corner tl" aria-hidden="true"></span>
+        <span class="scroll-corner tr" aria-hidden="true"></span>
+        <span class="scroll-corner bl" aria-hidden="true"></span>
+        <span class="scroll-corner br" aria-hidden="true"></span>
 
-      <div class="dossier-footer">
-        <button id="btn-focus-pin" class="rpg-btn">Dekatkan Kamera</button>
-        <div class="dossier-footer-right">
-          <button id="btn-relocate-pin" class="rpg-btn">Pindah</button>
-          <button id="btn-edit-pin" class="rpg-btn gold-btn">Sunting</button>
+        <!-- Fixed Royal Scroll Header (Never clips title!) -->
+        <div class="scroll-masthead">
+          <div class="scroll-badges">
+            <span id="insp-code" class="scroll-seal-code">W1</span>
+            <span id="insp-category" class="scroll-cat-tag">Kekaisaran</span>
+            <span id="insp-danger" class="scroll-danger-tag">Rendah</span>
+          </div>
+          <div class="scroll-top-tools">
+            <button id="btn-expand-scroll" class="scroll-icon-btn" title="Perluas Gulungan Layar Penuh">
+              <svg id="expand-scroll-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
+            <button id="btn-close-inspector" class="scroll-icon-btn" title="Tutup Gulungan (Esc)" aria-label="Tutup">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
         </div>
+
+        <!-- Scrollable Illustrated Manuscript Content -->
+        <div id="inspector-body" class="scroll-body"></div>
+
+        <!-- Bottom Parchment Action Strip -->
+        <div class="scroll-footer">
+          <button id="btn-focus-pin" class="scroll-btn">Dekatkan Kamera</button>
+          <div class="scroll-footer-right">
+            <button id="btn-relocate-pin" class="scroll-btn">Pindah</button>
+            <button id="btn-edit-pin" class="scroll-btn scroll-wax-btn">Sunting Gulungan</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Wooden & Brass Scroll Roller -->
+      <div class="scroll-rod bottom-rod" aria-hidden="true">
+        <span class="rod-finial left"></span>
+        <span class="rod-shaft"></span>
+        <span class="rod-finial right"></span>
       </div>
     </aside>
 
-    <!-- ATMOSPHERE & TOOLS POPOVER (cleanly tucked under top nav — zero permanent sidebar clutter!) -->
+    <!-- ATMOSPHERE & TOOLS POPOVER -->
     <section id="panel-atmosphere" class="filigree-popover hidden" aria-label="Atmosfer & Peralatan">
       <span class="corner tl" aria-hidden="true"></span>
       <span class="corner tr" aria-hidden="true"></span>
@@ -322,7 +377,7 @@
       </div>
     </section>
 
-    <!-- CHRONICLE / INDEKS WILAYAH SPLIT-VIEW OVERLAY (Reference 2: Quest Select Layout!) -->
+    <!-- CHRONICLE / INDEKS WILAYAH SPLIT-VIEW OVERLAY -->
     <div id="modal-chronicle" class="modal-backdrop hidden">
       <div class="chronicle-sheet">
         <div class="chronicle-top">
@@ -350,13 +405,13 @@
         <div class="chronicle-body">
           <div id="location-list" class="chronicle-list"></div>
           <div id="chronicle-preview" class="chronicle-preview">
-            <div class="chronicle-empty">Pilih salah satu wilayah di sebelah kiri untuk membaca arsipnya atau langsung menerbangkan kamera 3D ke sana.</div>
+            <div class="chronicle-empty">Pilih salah satu wilayah di sebelah kiri untuk membaca gulungan infografisnya atau langsung menerbangkan kamera 3D ke sana.</div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- BOTTOM BORDERLESS RPG CONTROL STRIP (Reference 2: Bottom Hints & Quiet Controls) -->
+    <!-- BOTTOM BORDERLESS RPG CONTROL STRIP -->
     <footer class="bottom-rpg-bar">
       <div class="bottom-left-controls">
         <button id="btn-zoom-in" class="quiet-btn" title="Perbesar">+</button>
@@ -379,26 +434,39 @@
     </footer>
   </main>
 
-  <!-- MODAL: EDIT / ADD LOCATION -->
+  <!-- MODAL: EDIT / ADD ROYAL SCROLL INFOGRAPHIC (Cloud-Synced to Cloudflare D1!) -->
   <div id="modal-edit" class="modal-backdrop hidden">
-    <div class="filigree-modal">
+    <div class="filigree-modal royal-edit-modal">
       <div class="pop-header">
-        <h3 id="modal-edit-title">Sunting Lokasi</h3>
+        <div>
+          <h3 id="modal-edit-title">Sunting Gulungan Kerajaan</h3>
+          <small class="modal-sub-hint">Perubahan langsung tersimpan ke Database Cloud &amp; terlihat oleh semua pengunjung.</small>
+        </div>
         <button id="btn-close-edit-modal" class="subtle-close" aria-label="Tutup">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
       <form id="form-edit-location" class="modal-form">
         <input type="hidden" id="edit-id" />
+
+        <div class="editor-identity-box">
+          <label>Nama Penyunting (tercatat di stempel gulungan)
+            <input type="text" id="edit-editor-name" maxlength="48" placeholder="Misal: Azra, Dimas, Kartografer…" required />
+          </label>
+        </div>
+
         <div class="form-grid">
           <label>Kode Segel <input type="text" id="edit-code" maxlength="8" required /></label>
           <label>Nama Kota / Lokasi <input type="text" id="edit-name" required /></label>
         </div>
+
         <div class="form-grid">
+          <label>Julukan / Moto Resmi <input type="text" id="edit-epithet" placeholder="Misal: Heliopolis Emas · Poros Jalur Sutra" /></label>
           <label>Kerajaan / Kekaisaran <input type="text" id="edit-polity" required /></label>
-          <label>Benua / Wilayah <input type="text" id="edit-continent" required /></label>
         </div>
+
         <div class="form-grid-3">
+          <label>Benua / Wilayah <input type="text" id="edit-continent" required /></label>
           <label>Kategori
             <select id="edit-category">
               <option value="empire">Kekaisaran</option>
@@ -416,24 +484,66 @@
               <option value="EXTREME">EXTREME</option>
             </select>
           </label>
-          <label>Steampunk (0–5) <input type="number" id="edit-tech" min="0" max="5" value="2" /></label>
         </div>
-        <div class="form-grid">
+
+        <div class="form-grid-3">
+          <label>Populasi &amp; Skala <input type="text" id="edit-population" placeholder="Misal: Padat · 65% Miskin" /></label>
+          <label>Iklim &amp; Bioma <input type="text" id="edit-climate" placeholder="Misal: Gurun Makmur Anomali" /></label>
+          <label>Ekonomi / Kekuatan <input type="text" id="edit-economy" placeholder="Misal: Artefak, Uap & Jalur Sutra" /></label>
+        </div>
+
+        <div class="form-grid-3">
+          <label>Steampunk (0–5) <input type="number" id="edit-tech" min="0" max="5" value="2" /></label>
           <label>Koordinat X <input type="number" id="edit-x" min="0" max="2000" required /></label>
           <label>Koordinat Y <input type="number" id="edit-y" min="0" max="1500" required /></label>
         </div>
-        <label>Ringkasan Singkat <input type="text" id="edit-summary" required /></label>
-        <label>Sejarah &amp; Lore <textarea id="edit-lore" rows="4" required></textarea></label>
-        <label>Artefak (per baris) <textarea id="edit-artifacts" rows="2"></textarea></label>
-        <label>Poin Kunci (per baris) <textarea id="edit-highlights" rows="3"></textarea></label>
+
+        <!-- Custom City Illustration Picker / Uploader -->
+        <div class="edit-art-box">
+          <div class="edit-art-thumb-wrap">
+            <img id="edit-img-preview" src="" alt="Pratinjau Ilustrasi Kota" />
+          </div>
+          <div class="edit-art-controls">
+            <label>Ilustrasi Kota (URL atau Unggah Gambar Sendiri)
+              <input type="text" id="edit-image-url" placeholder="assets/cities/men-aten.jpg atau https://…" />
+            </label>
+            <div class="edit-art-btns">
+              <label class="rpg-btn file-btn">Unggah Gambar<input type="file" id="edit-image-file" accept="image/*" hidden /></label>
+              <button type="button" id="btn-reset-art" class="rpg-btn">Gambar Bawaan</button>
+            </div>
+          </div>
+        </div>
+
+        <label>Epigraf / Ringkasan Singkat <input type="text" id="edit-summary" required /></label>
+        <label>Kronik &amp; Sejarah Lengkap <textarea id="edit-lore" rows="4" required></textarea></label>
+        <label>Artefak &amp; Peninggalan (per baris) <textarea id="edit-artifacts" rows="2"></textarea></label>
+        <label>Catatan Wilayah (per baris) <textarea id="edit-highlights" rows="3"></textarea></label>
+        <div class="form-grid">
+          <label>Judul Daftar Khusus (opsional) <input type="text" id="edit-sublist-title" placeholder="Misal: 8 Suku Besar Utama" /></label>
+          <label>Isi Daftar Khusus (per baris) <textarea id="edit-sublist" rows="2"></textarea></label>
+        </div>
+
         <div class="modal-actions">
           <button type="button" id="btn-delete-pin" class="rpg-btn subtle-danger">Hapus</button>
           <div class="modal-actions-right">
             <button type="button" id="btn-cancel-edit" class="rpg-btn">Batal</button>
-            <button type="submit" class="rpg-btn gold-btn">Simpan</button>
+            <button type="submit" id="btn-save-edit" class="rpg-btn gold-btn">Simpan ke Cloud</button>
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REVISION HISTORY (Safe Rollback from Cloudflare D1) -->
+  <div id="modal-history" class="modal-backdrop hidden">
+    <div class="filigree-modal">
+      <div class="pop-header">
+        <h3 id="modal-history-title">Riwayat Revisi Gulungan</h3>
+        <button id="btn-close-history" class="subtle-close" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="history-list" class="history-list"></div>
     </div>
   </div>
 
@@ -458,12 +568,15 @@
           Seluruh dunia yang terpetakan saat ini—Benua Valenmar, Benua Kaldorath, Kepulauan Orc, Suaka Tiga Naga Kuno, dan Reruntuhan Valyr-Mu—hanyalah lingkaran dalam peradaban. Di balik kabut batas laut terbentang <strong>Benua Luar</strong> dengan luas <strong>2 hingga 3 kali lipat</strong> dari dunia yang dikenal.
         </p>
         <label class="outer-notes-label">
-          Catatan Kartografer untuk Benua Luar (tersimpan otomatis):
+          Catatan Kolaboratif Benua Luar (tersimpan ke Database Cloud untuk semua teman):
           <textarea id="outer-world-notes" rows="4" placeholder="Catat ide benua luar, monster purba, ras baru, atau rahasia samudra..."></textarea>
         </label>
         <div class="modal-actions">
           <span id="outer-save-status" class="save-hint"></span>
-          <button type="button" id="btn-ok-outer" class="rpg-btn gold-btn">Tutup</button>
+          <div class="modal-actions-right">
+            <button type="button" id="btn-save-outer-cloud" class="rpg-btn gold-btn">Simpan Catatan ke Cloud</button>
+            <button type="button" id="btn-ok-outer" class="rpg-btn">Tutup</button>
+          </div>
         </div>
       </div>
     </div>
@@ -471,7 +584,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="data/world-data.js"></script>
-  <script type="module" src="app.js"></script>
+  <script src="data/world-data.js?v=scroll1"></script>
+  <script type="module" src="app.js?v=scroll1"></script>
 </body>
 </html>
